@@ -1,0 +1,50 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Light.bt
+//   Authors: batuhan
+//   Purpose: Dying Light environment light probes (.light, LMGR)
+//  Category: Game
+// File Mask: *.light
+//  ID Bytes: 4C 4D 47 52
+//
+// see Light.txt
+//------------------------------------------------
+LittleEndian();
+
+local uint32 gProbeCount = 0;
+
+typedef struct {
+    char   tag[4];
+    uint32 version;
+    uint32 size;
+    local int64 end = FTell() + size;
+    if (tag == "ELog") {
+        uint16 zero;
+        uint16 length;
+        if (length) char text[length];
+    } else if (tag == "EINf") {
+        uint32 envdCount;
+        uint32 probeCount;
+        gProbeCount = probeCount;
+    } else if (tag == "EIDs") {
+        uint32 count;
+        if (count) struct { uint64 id <format=hex>; uint32 value; } ids[count];
+    } else if (tag == "ENVd") {
+        float  param0;
+        float  param1;
+        uint32 index;
+        uint32 one;
+        ubyte  flag;
+        if (gProbeCount) struct { float f[28]; } probes[gProbeCount];
+    } else if (size) {
+        ubyte data[size];
+    }
+    FSeek(end);
+} LChunk <read=tag, optimize=false>;
+
+char   magic[4];
+uint32 version;
+uint32 size;
+while (!FEof())
+    LChunk chunk;

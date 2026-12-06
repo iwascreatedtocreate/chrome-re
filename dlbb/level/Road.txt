@@ -1,0 +1,43 @@
+.road - generated road geometry ("RO01")
+=========================================
+
+template: Road.bt
+
+CRoadMgr::LoadGeneratedData (engine_x64_rwdi.dll +0x56ace0, writer
++0x56a770) loads <level>.road: the triangulated road meshes the editor
+generated from the road splines, plus up to three collision blobs.
+
+checked on all 65 RO01 files: every one parses to the exact end.
+
+heads up: 15 files in DataDLC17_2.pak (data/maps/wasteland/road_to_*.road)
+are NOT this format, they're level chunk files (LevelChunks.txt) that just
+use the .road extension. they start with 3D 00 04 00 00 00 instead of
+"RO01".
+
+little endian.
+
+  char[4]  magic        "RO01"
+  uint32   roadCount
+  3 x {
+    uint8  present
+    if present: one "Pckd" collision blob, same as ../mesh/Collision.txt
+                (16 byte header + bodySize)
+  }
+  roadCount x Road
+
+  Road
+    uint32  vertexCount
+    uint32  indexCount[4]    four index lists (road surface / roadside
+                             parts, the reader keeps them in 4 slots)
+    uint32  totalIndices     == sum of indexCount
+    if vertexCount != 0 and totalIndices != 0:
+      float3  positions[vertexCount]
+      float3  normals[vertexCount]
+      float2  uv0[vertexCount]
+      float2  uv1[vertexCount]
+      uint16  indices[totalIndices]   the four lists back to back,
+                                      triangle lists
+
+roads with no geometry are just the 24 byte header (wasteland_final has
+110 of those and nothing else). the Template level's empty file is 11
+bytes: magic, count 0, three zero flags.

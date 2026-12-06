@@ -1,0 +1,26 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: TinyObjectsPlacement.bt
+//   Authors: batuhan
+//   Purpose: Dying Light tiny object density maps (.to)
+//  Category: Game
+// File Mask: *.to
+//
+// see TinyObjectsPlacement.txt
+//------------------------------------------------
+LittleEndian();
+
+ubyte  version;      // 1
+ubyte  bits;         // 8, 4 or 2
+uint16 zero;
+uint32 cellCount;
+
+typedef struct {
+    int16  x;
+    int16  z;
+    uint32 noData;
+    if (!noData) ubyte samples[128 * bits];   // 32x32, packed
+} Cell <read=Str("%d,%d%s", x, z, noData ? " (no data)" : "")>;
+
+if (cellCount) Cell cells[cellCount] <optimize=false>;

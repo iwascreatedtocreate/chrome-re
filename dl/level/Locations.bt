@@ -1,0 +1,36 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Locations.bt
+//   Authors: batuhan
+//   Purpose: Dying Light editor camera bookmarks (.locations, LCTN)
+//  Category: Game
+// File Mask: *.locations
+//  ID Bytes: 4C 43 54 4E
+//
+// 12 fixed slots. see Locations.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 len;
+    if (len) char s[len];
+} LStr <read=(len ? s : "")>;
+
+typedef struct {
+    ubyte used;
+    if (used) {
+        ubyte  b0;
+        uint32 v0;
+        uint32 v1;
+        ubyte  b1;
+        ubyte  b2;
+        uint32 v2[7];
+        float  matrix[12];
+        LStr   name;
+    }
+} Slot <read=(used ? name.s : "-"), optimize=false>;
+
+char   magic[4];
+uint32 version;      // 5
+Slot   slots[12];

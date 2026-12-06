@@ -1,0 +1,42 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: AnimationScrFixups.bt
+//   Authors: batuhan
+//   Purpose: Dying Light AnimationScrFixups part (EResType 0x43)
+//  Category: Game
+//
+// events with typed params + the anim resource name per record.
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    char tag;
+    switch (tag) {
+        case 'i': int32  i; break;
+        case 'f': float  f; break;
+        case 's': string s; break;
+        case 'v': float  v[3]; break;
+        default:  Warning("unknown param tag at %Lx", FTell() - 1); Exit(-1);
+    }
+} Param;
+
+typedef struct {
+    string name;
+    uint32 paramCount;
+    if (paramCount) Param params[paramCount] <optimize=false>;
+} Command <read=name>;
+
+typedef struct {
+    uint32 commandCount;
+    Command commands[commandCount] <optimize=false>;
+} Event <read=commands[0].name>;
+
+uint32 recordCount;
+uint32 eventCount;
+if (eventCount) Event events[eventCount] <optimize=false>;
+
+local uint32 i;
+for (i = 0; i < recordCount; i++) {
+    string animRef;          // animation resource (0x40) of record i
+}

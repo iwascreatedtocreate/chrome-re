@@ -1,0 +1,94 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Sobj.bt
+//   Authors: batuhan
+//   Purpose: Dying Light simple objects (.sobj, SO18)
+//  Category: Game
+// File Mask: *.sobj
+//  ID Bytes: 53 4F 31
+//
+// header, mesh records, then five fixed arrays. see Sobj.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 len;
+    if (len) char s[len];
+} LStr <read=(len ? s : "")>;
+
+char   magic[4];             // SO18 (SO16 has extra fields, see txt)
+local int so16 = (magic == "SO16");
+uint32 headerSize;
+uint32 instancesOffset;
+uint32 groupsOffset;
+uint32 meshBoundsOffset;
+uint32 nodesOffset;
+uint32 instanceBoundsOffset;
+if (so16) uint32 extra0[2];
+uint32 instanceCount;
+uint32 groupCount;
+uint32 meshCount;
+if (so16) uint32 extra1[2];
+uint32 nodeCounts[4];
+uint32 instanceCount2;
+float  maxDistance;
+float  boundsMin[3];
+float  boundsMax[3];
+
+typedef struct {
+    LStr   mesh;
+    LStr   skin;
+    uint64 a <format=hex>;
+    uint64 b <format=hex>;
+    uint32 c;
+    uint32 d;                // 1
+    int32  e;                // -1
+    LStr   name;
+    if (so16) { uint32 so16Value; ubyte so16Block[0x80]; }
+    uint16 f;
+} MeshRecord <read=mesh.s, optimize=false>;
+
+if (meshCount) MeshRecord meshes[meshCount];
+
+typedef struct {
+    float  position[3];
+    float  scale[3];
+    int16  rotation[4];      // quat / 32767
+    uint16 flags <format=hex>;
+    uint16 meshIndex;
+    uint32 color0 <format=hex>;
+    uint32 color1 <format=hex>;
+    uint32 runtime;
+} Instance <read=Str("mesh %u", meshIndex)>;
+
+FSeek(instancesOffset);
+if (instanceCount) Instance instances[instanceCount];
+
+FSeek(groupsOffset);
+if (groupCount) struct { float position[3]; uint32 packed[3]; uint32 zero; float distanceSq; } groups[groupCount];
+
+FSeek(meshBoundsOffset);
+if (meshCount) struct {
+    float  center[3];
+    float  radius;
+    float  extent[3];
+    float  maxDistanceSq;
+    float  lodDistanceSq[3];
+    uint16 flags <format=hex>;
+    uint16 index;
+} meshBounds[meshCount];
+
+FSeek(nodesOffset);
+local int k;
+for (k = 0; k < 4; k++)
+    if (nodeCounts[k]) struct { float position[3]; float size[3]; uint32 count; uint32 zero; } nodes[nodeCounts[k]];
+
+FSeek(instanceBoundsOffset);
+if (instanceCount2) struct {
+    float  center[3];
+    float  extent[3];
+    uint32 meshIndex;
+    uint32 value;
+    uint32 instance;         // low 19 bits
+} instanceBounds[instanceCount2];

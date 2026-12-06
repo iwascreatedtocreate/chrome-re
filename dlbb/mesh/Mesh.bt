@@ -1,0 +1,163 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Mesh.bt
+//   Authors: batuhan
+//   Purpose: Dying Light Mesh part (EResType 0x10)
+//  Category: Game
+//
+// pointers are stored as (offset + 1), 0 = null. we just follow them from
+// the root, no need for the fixup part. see Mesh.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef uint64 Ptr <read=ReadPtr>;
+string ReadPtr(Ptr p) { return p ? Str("-> %Xh", p - 1) : "null"; }
+
+typedef struct (Ptr p) {
+    local int64 back = FTell();
+    FSeek(p - 1);
+    string s;
+    FSeek(back);
+} PStr <read=s>;
+
+typedef struct {
+    ubyte  dataType;       // 2 float3, 4 d3dcolor, 0xf half2, 0x10 half4, 0x1f byte4 snorm
+    ubyte  usage;          // d3ddeclusage
+    ubyte  usageIndex;
+    ubyte  reserved;
+} DeclElement <read=Str("type %Xh usage %u/%u", dataType, usage, usageIndex)>;
+
+typedef struct {
+    Ptr    elements;
+    uint32 elementCount;
+    uint32 pad;
+    local int64 back = FTell();
+    if (elements) { FSeek(elements - 1); DeclElement decl[elementCount]; }
+    FSeek(back);
+} VertexDecl;
+
+typedef struct {
+    Ptr    name;
+    uint64 reserved;
+    uint32 flags;
+    uint32 pad;
+    if (name) PStr nameStr(name);
+} MaterialEntry <read=Str("%s", name ? ReadString(name - 1) : "")>;
+
+typedef struct {
+    Ptr    entries;
+    uint16 slotCount;
+    uint16 materialCount;
+    uint32 pad;
+    local int64 back = FTell();
+    if (entries) { FSeek(entries - 1); MaterialEntry materials[materialCount] <optimize=false>; }
+    FSeek(back);
+} MaterialTable;
+
+typedef struct {
+    Ptr    bones;           // -> uint16[boneCount]
+    uint32 boneCount;
+    uint32 pad;
+    local int64 back = FTell();
+    if (bones && boneCount) { FSeek(bones - 1); uint16 boneList[boneCount]; }
+    FSeek(back);
+} PartBones;
+
+typedef struct {
+    Ptr    partIndexCounts; // -> uint32[partCount]
+    Ptr    reserved0;
+    Ptr    reserved1;
+    uint32 streamOffsets[4];   // [0] = byte offset in VertexData
+    uint32 vertexCount;
+    uint32 indexOffset;        // bytes into IndexData
+    uint16 partCount;
+    uint16 surfaceValue32;
+    local int64 back = FTell();
+    if (partIndexCounts) { FSeek(partIndexCounts - 1); uint32 indexCounts[partCount]; }
+    FSeek(back);
+} SurfaceGeometry;
+
+typedef struct {
+    Ptr    reserved;
+    Ptr    geometry;
+    Ptr    partMaterials;    // -> uint16[partCount] material slots
+    Ptr    partBones;        // -> PartBones[partCount]
+    uint16 reserved2;
+    uint16 partCount;
+    ubyte  tag[4];           // "2FZn" or a0 a0 a0 a0
+    uint16 tagData[4];
+    local int64 back = FTell();
+    if (geometry)      { FSeek(geometry - 1);      SurfaceGeometry geom; }
+    if (partMaterials) { FSeek(partMaterials - 1); uint16 materialSlots[partCount]; }
+    if (partBones)     { FSeek(partBones - 1);     PartBones bones[partCount] <optimize=false>; }
+    FSeek(back);
+} Surface;
+
+typedef struct {
+    Ptr    data;             // -> half[4] per vertex per target
+    Ptr    targets;          // -> uint32[targetCount]
+    uint32 vertexCount;
+    uint32 targetCount;
+    uint32 hasMorphs;
+    uint32 pad;
+} SurfaceMorph;
+
+typedef struct {
+    float  localMatrix[12];  // 3x4 row major, translation in column 3
+    float  matrix2[12];
+    float  boundsCenter[3];
+    float  boundsExtent[3];
+    Ptr    name;
+    Ptr    morphs;
+    Ptr    surfaces;
+    uint64 reserved[4];
+    Ptr    collision0;
+    Ptr    collision1;
+    uint32 flags <format=hex>;
+    uint16 index;
+    uint16 parent;           // 0xffff = root
+    ubyte  type;             // 1 static, 2 skinned, 4 helper, 8 bone
+    ubyte  childCount;
+    ubyte  surfaceCount;
+    ubyte  pad;
+    local int64 back = FTell();
+    if (surfaces) { FSeek(surfaces - 1); Surface surf[surfaceCount] <optimize=false>; }
+    if (morphs)   { FSeek(morphs - 1);   SurfaceMorph morph[surfaceCount]; }
+    FSeek(back);
+} MeshElement <read=Str("%s (type %u)", name ? ReadString(name - 1) : "", type)>;
+
+struct {
+    Ptr    name;
+    Ptr    elements;
+    Ptr    materialOrder;
+    Ptr    materials;
+    Ptr    morphNames;
+    Ptr    collision0;
+    Ptr    collision1;
+    Ptr    collision2;
+    uint64 reserved0;
+    Ptr    animScript;
+    Ptr    vertexDecl;
+    Ptr    lodDistances;
+    int32  reserved1;        // -1
+    uint32 elementCount;
+    uint32 rootValue68;
+    uint32 materialOrderCount;
+    uint32 morphNameCount;
+    uint32 reserved2;
+    uint32 reserved3;
+    uint32 rootValue7C;
+} root <bgcolor=0xC0FFC0>;
+
+if (root.name)       PStr meshName(root.name);
+if (root.animScript) PStr animScriptName(root.animScript);
+if (root.vertexDecl)    { FSeek(root.vertexDecl - 1);    VertexDecl vertexDecl; }
+if (root.materials)     { FSeek(root.materials - 1);     MaterialTable materials; }
+if (root.materialOrder) { FSeek(root.materialOrder - 1); uint32 materialOrder[root.materialOrderCount]; }
+if (root.lodDistances)  { FSeek(root.lodDistances - 1);  float lodDistances[4]; }
+if (root.morphNames && root.morphNameCount) {
+    FSeek(root.morphNames - 1);
+    struct { Ptr p; if (p) PStr name(p); } morphNames[root.morphNameCount] <optimize=false, read=name.s>;
+}
+if (root.elements) { FSeek(root.elements - 1); MeshElement elements[root.elementCount] <optimize=false>; }

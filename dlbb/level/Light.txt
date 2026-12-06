@@ -1,0 +1,52 @@
+.light - baked environment light probes ("LMGR")
+================================================
+
+template: Light.bt
+
+<level>N.light (N = 0, 1, ...), opened by CLevel::Load ("%i.light"). writer
+in engine_x64_rwdi.dll around +0x4dfced. checked on all 197 files: header
+size matches, every chunk lines up to the exact end.
+
+little endian.
+
+  char[4]  magic      "LMGR"
+  uint32   version    3
+  uint32   size       file size - 12
+  chunks until the end:
+    char[4]  tag
+    uint32   version
+    uint32   size     data bytes
+    data[size]
+
+chunks in order: ELog, EINf, EIDs, then one ENVd per probe set (3-6).
+the writer also knows a "sLIs" chunk, never present in shipped files.
+
+
+ELog (v1) - who baked it
+
+  uint16  0
+  uint16  length
+  char    text[length]   "save time: 2016.04.26 12:53:33, computer: LT10,
+                          user: ..."
+
+EINf (v1, 8 bytes)
+
+  uint32  envdCount      number of ENVd chunks that follow
+  uint32  probeCount     records in each ENVd (1, 2, 149, 5123 ...)
+
+EIDs (v1)
+
+  uint32  count
+  count x { uint64 id, uint32 value }    12 bytes each
+
+ENVd (v3)
+
+  float   param0         5.0 ...
+  float   param1         0.4 / 0.2 / 0
+  uint32  index          0..3, which probe set
+  uint32  one            1
+  uint8   flag           1
+  probeCount x 112 bytes
+
+todo: the 112 byte probe record. 28 floats worth, small values, looks like
+spherical harmonics (9 x rgb + 1) but not confirmed against the shader.

@@ -1,0 +1,31 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: FaceExpressions_fed.bt
+//   Authors: batuhan
+//   Purpose: Dying Light facial expressions (.fed)
+//  Category: Game
+// File Mask: *.fed
+//
+// see Character.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 len;
+    if (len) char s[len];
+} LStr <read=(len ? s : "")>;
+
+typedef struct {
+    LStr  morph;
+    float weight;
+} MorphWeight <read=morph.s, optimize=false>;
+
+typedef struct {
+    LStr   name;
+    uint32 morphCount;
+    if (morphCount) MorphWeight morphs[morphCount];
+} Expression <read=name.s, optimize=false>;
+
+uint32 expressionCount;
+if (expressionCount) Expression expressions[expressionCount];

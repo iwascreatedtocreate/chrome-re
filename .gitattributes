@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.bt text eol=lf
+*.txt text eol=lf
+*.md text eol=lf

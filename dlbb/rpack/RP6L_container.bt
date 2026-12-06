@@ -1,0 +1,142 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: RP6L_container.bt
+//   Authors: batuhan
+//   Purpose: Dying Light / Dying Light Bad Blood .rpack (RP6L) container
+//  Category: Game
+// File Mask: *.rpack;*.msh_obj;*.dds_obj
+//  ID Bytes: 52 50 36 4C
+//
+// see RP6L_container.txt.
+// note: 010 can't inflate zlib in a template, compressed sections show up
+// as raw blobs. inflate + cut the parts out yourself, then run the
+// per-resource templates on them.
+//------------------------------------------------
+LittleEndian();
+
+typedef enum <ubyte> {
+    RT_Invalid              = 0x00,
+    RT_Mesh                 = 0x10,
+    RT_MeshFixups           = 0x11,
+    RT_Skin                 = 0x12,
+    RT_Texture              = 0x20,
+    RT_TextureBitmapData    = 0x21,
+    RT_TextureMipBitmapData = 0x22,
+    RT_Material             = 0x30,
+    RT_Shader               = 0x31,
+    RT_MaterialFixups       = 0x32,
+    RT_MaterialTextures     = 0x33,
+    RT_Animation            = 0x40,
+    RT_AnimationStream      = 0x41,
+    RT_AnimationScr         = 0x42,
+    RT_AnimationScrFixups   = 0x43,
+    RT_ANM2Header           = 0x44,
+    RT_ANM2Payload          = 0x45,
+    RT_ANM2Fallback         = 0x46,
+    RT_Fx                   = 0x50,
+    RT_Sound                = 0x65,
+    RT_Music                = 0x66,
+    RT_Speech               = 0x67,
+    RT_SFX_stream           = 0x68,
+    RT_SFX_local            = 0x69,
+    RT_VertexData           = 0xF0,
+    RT_IndexData            = 0xF1,
+    RT_GeometryData         = 0xF2,
+    RT_TinyObjects          = 0xF8,
+    RT_TinyObjectsFixups    = 0xF9,
+    RT_DensityMap           = 0xFA,
+    RT_BuilderInformation   = 0xFF
+} EResType;
+
+typedef struct {
+    char   magic[3];                  // "RP6"
+    char   platform;                  // 'L' = little endian / PC, 'B' = big endian consoles
+    uint32 version;                   // 1
+    uint32 compressed       : 1;      // zlib used (0 in common_textures_*)
+    uint32 flagsReserved    : 27;
+    uint32 platformNibble   : 4;      // always 0 on pc
+    uint32 physResCount;              // parts
+    uint32 resTypeCount;              // sections
+    uint32 nameOffsetCount;
+    uint32 namesBlobSize;
+    uint32 logResCount;               // files, == nameOffsetCount
+    uint32 dataAlignment    : 24;     // 1 on pc
+    uint32 alignReserved    : 8;
+} RDPMainHeader <bgcolor=0xC0FFC0>;
+
+typedef struct {
+    EResType type;
+    ubyte  typeHighBit      : 1;      // 9th bit of the type field, always 0
+    ubyte  infoReserved     : 7;
+    ubyte  alignmentLog2;             // alignment = 1 << this (2 or 4)
+    ubyte  onDemand         : 1;      // not loaded with the pack (streamed)
+    ubyte  alignOne         : 1;      // alloc with alignment 1 (compressed sections)
+    ubyte  loadReserved     : 2;
+    ubyte  memoryPool       : 4;      // 1 = skin, 2 = mip bitmap
+    uint32 dataOffset <format=hex>;
+    uint32 unpackedSize;
+    uint32 packedSize;                // 0 = raw
+    uint16 resourceCount;             // non alias parts only
+    uint16 typeVersion;
+} RDPResourceTypeHeader <read=ReadSection, bgcolor=0xFFE0C0>;
+
+string ReadSection(RDPResourceTypeHeader &s) {
+    return Str("%s v%d  %d res  %s", EnumToString(s.type), s.typeVersion,
+               s.resourceCount, s.packedSize ? "zlib" : "raw");
+}
+
+typedef struct {
+    ubyte  sectionIndex;
+    ubyte  hasMipFlag       : 1;      // 0x01, set on all TextureMipBitmapData parts
+    ubyte  partFlagsRes1    : 3;
+    ubyte  isAlias          : 1;      // 0x10, data lives in part aliasPart
+    ubyte  partFlagsRes2    : 3;
+    uint16 logicalIndex;
+    uint32 offset <format=hex>;       // inside the unpacked section
+    uint32 size;
+    uint32 aliasPart;                 // only meaningful when isAlias
+} RDPResourceEntryHeader <bgcolor=0xE0E0FF>;
+
+typedef struct {
+    ubyte  partCount;                 // 1..8
+    ubyte  reserved;
+    EResType type;
+    ubyte  alwaysOne        : 1;      // 0x01
+    ubyte  fileFlagsRes     : 4;
+    ubyte  isTexture        : 1;      // 0x20
+    ubyte  unusedFlag       : 1;      // 0x40, never set
+    ubyte  isBuilderInfo    : 1;      // 0x80
+    uint32 nameIndex;
+    uint32 firstPart;
+} RDPLogicalResourceEntryHeader <read=ReadFile, bgcolor=0xFFC0FF>;
+
+RDPMainHeader header;
+RDPResourceTypeHeader sections[header.resTypeCount];
+RDPResourceEntryHeader parts[header.physResCount];
+RDPLogicalResourceEntryHeader files[header.logResCount];
+uint32 nameOffsets[header.nameOffsetCount];
+local int64 namesStart = FTell();
+char namesBlob[header.namesBlobSize];
+
+string ReadFile(RDPLogicalResourceEntryHeader &f) {
+    return Str("%s  [%s, %d parts]", ReadString(namesStart + nameOffsets[f.nameIndex]),
+               EnumToString(f.type), f.partCount);
+}
+
+// raw section data blobs. on-demand sections can start at 0 and overlap
+// everything (static_load), so we only map the ones that look sane.
+typedef struct (uint32 sz) {
+    ubyte data[sz];
+} SectionData;
+
+local int i;
+for (i = 0; i < header.resTypeCount; i++) {
+    if (sections[i].dataOffset >= namesStart + header.namesBlobSize) {
+        FSeek(sections[i].dataOffset);
+        if (sections[i].packedSize)
+            SectionData sectionData(sections[i].packedSize) <comment="zlib stream">;
+        else
+            SectionData sectionData(sections[i].unpackedSize);
+    }
+}

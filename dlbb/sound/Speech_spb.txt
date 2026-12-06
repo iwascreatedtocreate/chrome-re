@@ -1,0 +1,66 @@
+.spb - speech lip sync tracks
+=============================
+
+template: Speech_spb.bt
+
+per dialogue line morph target animation for the faces (the "phoneme
+data"). lives next to the speech banks: DW/Speech<Lang>/Data/*.spb.
+container read by engine_x64_rwdi.dll around +0x111ea7, the payload by
+CSpeechBakerTracks::Load (+0x32a180, track data +0x329f60).
+
+checked on all 29 packs (16 empty ones, 13 with 29376 lines): payloads are
+back to back and end exactly at the file end, every payload parses to its
+exact size, and all but 46 tracks rle-decode to exactly frameCount values.
+those 46 come out 1-10 frames longer (runs like FF FE overshoot a bit),
+the reader doesn't check the total.
+
+little endian.
+
+
+1. container
+------------
+
+  00  uint32   version     1
+  04  uint32   1
+  08  uint32   count
+  0C  uint32   dataSize    bytes after the table (minus 4)
+  10  Entry    entries[count]
+  ..  uint32   0
+  ..  payloads, back to back
+
+  Entry (80 bytes)
+    uint32  zero
+    uint32  offset      absolute
+    uint32  size
+    uint32  zero
+    char    name[64]    the dialogue line, same name as the sound
+                        ("player_challenge_jealousrunner03_usa02")
+
+an empty pack is 20 bytes (count 0).
+
+
+2. payload (one per line)
+-------------------------
+
+  uint32  version      3 or 4 (shipped files: 4)
+  uint32  frameCount
+  float   frameTime    seconds per frame (0.05 = 20 fps)
+  uint32  trackCount
+  trackCount x Track
+
+  Track
+    uint8   nameLength
+    char    name[nameLength]   morph target name on the head mesh
+                               ("open", "wide", "W", "Back", "Roof" ...)
+    uint8   flags
+    float   a                  version >= 4 only
+    float   b
+    uint32  storedBytes
+    uint8   data[storedBytes]  rle: a byte is one frame's weight
+                               (0..255), 0xFF k = k frames of 0.
+                               decodes to frameCount values
+
+tracks whose name doesn't exist on the mesh get skipped by the engine.
+
+todo: flags / a / b. a is 0 in the files looked at, b looks like a
+peak or scale value (0.47, 0.84 ...).

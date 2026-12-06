@@ -1,0 +1,28 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: TinyObjects.bt
+//   Authors: batuhan
+//   Purpose: Dying Light TinyObjects part (EResType 0xF8)
+//  Category: Game
+//
+// vertex/index data are separate parts, see TinyObjects.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint32 meshNameOffset;       // absolute in this part
+    uint32 materialNameOffset;
+    uint32 vertexOffset;         // bytes into VertexData, 160 byte aligned
+    uint32 indexOffset;          // bytes into IndexData
+    uint32 vertexCount;
+    uint32 indexCount;
+    uint32 alwaysOne;            // 1 in every shipped resource
+    float  radius;               // bounding sphere around origin
+} TinyMesh <read=ReadString(meshNameOffset)>;
+
+uint32 count;
+if (count) TinyMesh meshes[count];
+while (!FEof()) {
+    string name;
+}

@@ -1,0 +1,87 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Skin.bt
+//   Authors: batuhan
+//   Purpose: Dying Light Skin part (EResType 0x12)
+//  Category: Game
+//
+// offsets in a record are relative to the record start. see Skin.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 slot;
+    uint16 material;
+} MaterialRemap <read=Str("slot %u -> mat %u", slot, material)>;
+
+typedef struct {
+    uint16 element : 14;
+    uint16 invert  : 2;       // 0 or 3
+} ElementEntry <read=Str("%u%s", element, invert ? " (inv)" : "")>;
+
+typedef struct {
+    uint32 a     : 28;        // value, or signed offset from this op when count > 1
+    uint32 aHi   : 4;
+    uint32 b     : 28;
+    uint32 bHi   : 4;
+    uint32 count : 7;
+    uint32 bit7  : 1;         // always 1
+    uint32 infoReserved : 24;
+} MeshOp;
+
+int32 Sext28(uint32 v) { return (v & 0x8000000) ? (int32)(v | 0xF0000000) : (int32)v; }
+
+typedef struct {
+    local int64 R = FTell();
+    uint32 nameOffset;
+    uint32 groupMaskOffset;
+    uint32 string2Offset;
+    uint32 colorsOffset;
+    uint32 character1Offset;
+    uint32 character2Offset;
+    uint16 showAll        : 1;
+    uint16 hideAll        : 1;
+    uint16 filterInEditor : 1;
+    uint16 randomized     : 1;
+    uint16 bit4           : 1;   // never set
+    uint16 colorPreset    : 1;
+    uint16 newSkin        : 1;
+    uint16 hasRemap       : 1;
+    uint16 color0RGB      : 1;
+    uint16 color1RGB      : 1;
+    uint16 color0Alpha    : 1;
+    uint16 color1Alpha    : 1;
+    uint16 flagsReserved  : 4;
+    ubyte  materialRemapCount;   // 8 bit, can wrap (see txt)
+    ubyte  elementListCount;
+    ubyte  nodeEntryCount;
+    ubyte  meshOpCount;
+    uint16 reserved;
+    uint32 materialRemapOffset;
+    uint32 elementListOffset;
+    uint32 nodeEntryOffset;
+    uint32 meshOpOffset;
+
+    local int64 back = FTell();
+    if (nameOffset)      { FSeek(R + nameOffset);      string name; }
+    if (groupMaskOffset) { FSeek(R + groupMaskOffset); uint64 groupMask <format=hex>; }
+    if (colorsOffset)    { FSeek(R + colorsOffset);    ubyte color[2*4]; }   // r,g,b,a x2
+    if (character1Offset){ FSeek(R + character1Offset); string character1; }
+    if (character2Offset){ FSeek(R + character2Offset); string character2; }
+    if (materialRemapOffset) { FSeek(R + materialRemapOffset); MaterialRemap remap[materialRemapCount]; }
+    if (elementListOffset)   { FSeek(R + elementListOffset);   ElementEntry elements[elementListCount]; }
+    if (nodeEntryOffset)     { FSeek(R + nodeEntryOffset);     ubyte nodeEntries[4*nodeEntryCount]; }
+    if (meshOpOffset)        { FSeek(R + meshOpOffset);        MeshOp ops[meshOpCount]; }
+    FSeek(back);
+} SkinRecord <read=ReadSkin>;
+
+string ReadSkin(SkinRecord &r) {
+    if (r.nameOffset) return ReadString(startof(r) + r.nameOffset);
+    return "(no name)";
+}
+
+uint32 skinCount;
+uint32 recordsOffset;        // 8
+FSeek(recordsOffset);
+SkinRecord records[skinCount] <optimize=false>;

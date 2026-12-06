@@ -1,0 +1,42 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Road.bt
+//   Authors: batuhan
+//   Purpose: Dying Light generated road geometry (.road, RO01)
+//  Category: Game
+// File Mask: *.road
+//  ID Bytes: 52 4F 30 31
+//
+// see Road.txt. some .road files are level chunk files, not this.
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    ubyte present;
+    if (present) {
+        char   magic[4];     // "dkcP", use Collision.bt for the body
+        uint32 version;
+        uint32 bodySize;
+        uint32 reserved;
+        ubyte  body[bodySize];
+    }
+} OptCollision;
+
+typedef struct {
+    uint32 vertexCount;
+    uint32 indexCount[4];
+    uint32 totalIndices;
+    if (vertexCount && totalIndices) {
+        float  positions[vertexCount * 3];
+        float  normals[vertexCount * 3];
+        float  uv0[vertexCount * 2];
+        float  uv1[vertexCount * 2];
+        uint16 indices[totalIndices];
+    }
+} Road <read=Str("%u verts", vertexCount)>;
+
+char   magic[4];
+uint32 roadCount;
+OptCollision collision[3] <optimize=false>;
+if (roadCount) Road roads[roadCount] <optimize=false>;

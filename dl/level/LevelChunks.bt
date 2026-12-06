@@ -1,0 +1,122 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: LevelChunks.bt
+//   Authors: batuhan
+//   Purpose: Dying Light editor level chunk files
+//  Category: Game
+// File Mask: *.map;*.exp;*.bak;*.ba1;*.ba2;*.ba3;*.object;*.eds
+//
+// packed {u16 id, u32 size, data} chunks. containers are hardcoded,
+// the file doesn't say which ids have children. see LevelChunks.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 len;
+    if (len) char s[len];
+} LStr <read=(len ? s : "")>;
+
+int IsContainer(uint16 id) {
+    switch (id) {
+    case 0x0000: case 0x0076: case 0x0078: case 0x007A:
+    case 0x0008: case 0x0032: case 0x0034: case 0x004C:
+        return 1;
+    }
+    return 0;
+}
+
+typedef struct {
+    ubyte type;
+    {
+        uint16 nameLength;
+        char   name[nameLength];
+        uint32 valueSize;
+        local int64 v = FTell();
+        switch (type) {
+        case 0x02: ubyte  value; break;
+        case 0x03: int16  value; break;
+        case 0x04: uint16 value; break;
+        case 0x05: int32  value; break;
+        case 0x06: uint32 value; break;
+        case 0x07: int64  value; break;
+        case 0x08: uint64 value; break;
+        case 0x09: float  value; break;
+        case 0x0B: ubyte  value; break;   // bool
+        case 0x0C: case 0x1A: case 0x1F: LStr value; break;
+        case 0x0D: float  value[2]; break;
+        case 0x0E: float  value[3]; break;
+        case 0x11: int32  objectRef; break;
+        case 0x14: uint32 enumValue; break;
+        case 0x15: uint32 flags <format=hex>; break;
+        case 0x16: uint32 count; if (count) int32 objectRefs[count]; break;
+        case 0x1E: uint32 count; if (count) LStr strings[count] <optimize=false>; break;
+        case 0x26: uint32 count; if (count) float points[count * 3]; break;
+        case 0x28: uint32 count; if (count) ubyte bytes[count]; break;
+        default:   if (valueSize) ubyte raw[valueSize];
+        }
+        FSeek(v + valueSize);
+    }
+} Prop <read=name, optimize=false>;
+
+struct Chunk;
+string ReadChunk(struct Chunk &c) { return Str("%04Xh  %u", c.id, c.size); }
+
+struct Chunk {
+    uint16 id <format=hex>;
+    uint32 size;
+    local int64 start = FTell();
+    local int64 end = start + size;
+    if (IsContainer(id) && size >= 6) {
+        while (FTell() + 6 <= end)
+            struct Chunk child <read=ReadChunk, optimize=false>;
+    } else {
+        switch (id) {
+        case 0x0077: case 0x0016: case 0x00A7: LStr text; break;
+        case 0x00E4: char magic[4]; uint32 mapVersion; break;
+        case 0x003D: uint32 kind <format=hex>; break;
+        case 0x0014: uint32 objectId; break;
+        case 0x007C: int32  parentId; break;
+        case 0x007D: uint64 persistentId <format=hex>; break;
+        case 0x00DF: float  matrix[12]; break;
+        case 0x00BE: uint32 mode; uint32 flags <format=hex>; break;
+        case 0x0002: float  gridMin_Max_XYZ[6]; float cellXZ[2]; break;
+        case 0x0079:
+            while (FTell() < end) {
+                if (ReadUByte(FTell()) == 0xFF) { ubyte terminator; break; }
+                Prop p;
+            }
+            break;
+        default:
+            if (size) ubyte data[size];
+        }
+    }
+    FSeek(end);
+};
+
+// .eds has its own top level, see txt 1.1
+typedef struct {
+    uint16 id <format=hex>;
+    uint32 size;
+    local int64 end = FTell() + size;
+    switch (id) {
+    case 0x0002: LStr name; break;
+    case 0x00E4: uint32 version; break;
+    case 0x0009: float matrix[12]; break;
+    case 0x000A: uint32 objectCount; break;
+    case 0x0001:
+        while (FTell() + 6 <= end)
+            struct Chunk child <read=ReadChunk, optimize=false>;
+        break;
+    case 0x0005: ubyte endValue; break;
+    default: if (size) ubyte data[size];
+    }
+    FSeek(end);
+} EdsChunk <read=Str("%04Xh", id), optimize=false>;
+
+if (ReadUShort(0) == 0x0002) {
+    while (!FEof()) EdsChunk eds;
+} else {
+    while (!FEof())
+        struct Chunk chunk <read=ReadChunk>;
+}

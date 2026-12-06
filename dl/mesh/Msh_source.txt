@@ -1,0 +1,217 @@
+.msh - source mesh (what the exporter writes, what ResPackCompiler eats)
+=======================================================================
+
+template: Msh_source.bt
+
+not the same thing as the Mesh part inside an rpack. .msh is the editor /
+exporter side file, ResPackCompiler turns it into Mesh + Skin + MeshFixups +
+VertexData + IndexData (see Mesh.txt). MeshRoot.name in the compiled part
+is the .msh file name it came from.
+
+where they are: DevTools/DW/Data/Foliage (153, tiny object sources) in both
+dl1's DevTools folder and the standalone Developer Tools, plus whatever
+workshop projects export (data/import_default/...). the shipped game itself
+has no .msh, only rpacks.
+
+reader is meshlib.cpp in the dev tools engine (engine_x64_rwdi.dll,
++0x74e890 top level, +0x74d8e0 node, +0x74cac0 old 4x4 node). checked on
+all 1063 .msh files: every chunk tree parses to the exact end, all header
+counts match.
+
+little endian.
+
+
+1. chunks
+---------
+
+everything is a chunk:
+
+  00  uint32  id
+  04  uint32  version     0 everywhere
+  08  uint32  totalSize   header + data + all child chunks
+  0C  uint32  dataSize    own data right after the header
+  10  data[dataSize]
+  ..  child chunks until offset + totalSize
+
+the file itself is chunk 0x0048534D ("MSH\0"), totalSize == file size.
+
+tree:
+
+  "MSH\0"   header (12 bytes)
+    0x500   material names
+    0x700   physics surface names
+    0x001 / 0x002 / 0x003   node (one per node, in index order)
+      0x100   surface (one per surface of the node)
+        0x160   stream encoding
+        0x101   positions          0x171  positions, 2nd set
+        0x102   normals            0x181  normals, 2nd set
+        0x103   tangents           0x191  tangents, 2nd set
+        0x195   binormals          0x196  binormals, 2nd set
+        0x104   morph targets
+        0x110 .. 0x113   vertex colors, sets 0-3
+        0x120 .. 0x123   uvs, sets 0-3
+        0x130   skin weights, raw
+        0x131   skin weights, packed
+        0x140   indices
+        0x150   parts (old)
+        0x151   parts
+      0x601 / 0x602 / 0x603   node collision slots (0x001 nodes: only 601/602)
+    0x601 / 0x602 / 0x603   mesh collision slot 0 / 1 / 2
+    0x800   uniform scale
+    0x801   xyz scale
+
+what shows up in shipped files: MSH, 500, 700, 1, 3, 100, 101, 102, 103,
+110, 120, 121, 140, 151, 160, 195, 601, 602. the rest is only known from
+the reader.
+
+
+2. "MSH\0" data (12 bytes)
+--------------------------
+
+  00  uint32  nodeCount          number of 0x001/0x002/0x003 chunks
+  04  uint32  materialCount      names in 0x500
+  08  uint32  surfaceNameCount   names in 0x700
+
+
+3. 0x500 / 0x700 - name lists
+-----------------------------
+
+char[64] each, NUL terminated. bytes after the NUL are leftover junk from
+the exporter's buffer, ignore them. the reader takes materialCount /
+surfaceNameCount entries (one chunk usually holds them all).
+
+  0x500  material file names: "cigarette_a.mat", "paper_foliage.mat"
+         part material index points in here
+  0x700  physics surface names: "default", "Stone", "Unknown", "Grass",
+         "Plastic", "Wood", "Metal", "Flexible", "Sand"
+
+
+4. node chunks
+--------------
+
+0x003: 208 bytes, matrices 3x4 row major
+0x002: same 208 bytes but both matrices stored transposed (column major),
+       the reader swaps them back. not in shipped files.
+0x001: 240 bytes, older one, both matrices are full 4x4 (52 Foliage files)
+
+0x003 / 0x002 layout:
+
+  00  uint32     type          1 mesh, 4 helper (compiled side also has
+                               2 skinned, 8 bone)
+  04  char[64]   name          "Plane001", "water_vegetation_c",
+                               "Pickup_Helper". junk after the NUL again
+  44  uint16     parent        0xFFFF = root
+  46  uint16     childCount    nodes whose parent is this one
+  48  uint32     surfaceCount  number of 0x100 children
+  4C  float[12]  localMatrix   3x4, rows [r0 r1 r2 t]
+  7C  float[12]  matrix2       3x4, identity in every shipped file
+  AC  float[3]   boundsCenter  of the node's own vertices
+  B8  float[3]   boundsExtent  half size, >= 0
+  C4  uint32[3]  reserved      0
+
+0x001: same up to 0x4C, then
+  4C  float[16]  localMatrix   4x4
+  8C  float[16]  matrix2       4x4
+  CC  float[3]   boundsCenter
+  D8  float[3]   boundsExtent
+  E4  uint32[3]  reserved      junk ("    " etc), ignore
+
+bounds were checked against the positions, center/extent matches on every
+surface.
+
+
+5. 0x100 - surface
+------------------
+
+  00  uint32  vertexCount
+  04  uint32  indexCount
+  08  uint32  partCount          1 in every shipped file
+  0C  uint32  morphTargetCount   for 0x104
+
+the children carry the actual arrays, sizes are always vertexCount * stride:
+
+  id      stride  what
+  101     12      float3 position
+  171     12      float3 position, 2nd set
+  102     12      float3 normal
+  181     12      float3 normal, 2nd set
+  103     12      float3 tangent
+  191     12      float3 tangent, 2nd set
+  195     12      float3 binormal
+  196     12      float3 binormal, 2nd set
+  110-113  4      vertex color rgba bytes, sets 0-3 (0xFFFFFFFF = white is
+                  what most files have)
+  120-123  8      float2 uv, sets 0-3
+  130     12      skin: uint8 boneIndex[4], uint16 weight[4]
+  140      2      uint16 index, indexCount of them, triangle list
+                  (stride is per index here, not per vertex)
+
+
+5.1 0x160 - stream encoding (60 bytes)
+
+  00  uint32    positionFormat   2
+  04  float[4]  positionParams   0,0,0,1  (offset xyz + scale, for
+                                 quantized positions)
+  14  uint32    positionStride   12
+  18  uint32    normalFormat     2
+  1C  float     normalScale      1.0
+  20  uint32    normalStride     12
+  24  uint32    tangentFormat    2      the reader copies this one to the
+  28  float     tangentScale     1.0    binormal slot too
+  2C  uint32    tangentStride    12
+  30  uint32    uvFormat         3
+  34  float     uvScale          1.0
+  38  uint32    uvStride         8
+
+in memory the reader moves position stride in front of the params, on disk
+it's format / params / stride like above. every shipped
+file has these exact default values (2 = float3, 3 = float2), so no
+quantized .msh exists to check other formats against.
+
+
+5.2 0x104 - morph targets
+
+morphTargetCount times:
+  char[64]  name
+  float3    positions[vertexCount]
+
+
+5.3 0x131 - packed skin weights
+
+  uint8  influences     1, 2 or 3
+  then per vertex:
+    1: uint8 index                         (weight = 0x7FFF implied)
+    2: uint8 index[2], uint16 weight[2]
+    3: uint8 index[3], uint16 weight[3]
+expands into the same 12 byte layout as 0x130.
+
+
+5.4 0x151 - parts (12 + 2*boneCount bytes each, partCount of them)
+
+  00  uint16  material      index into the 0x500 names
+  02  uint32  firstIndex
+  06  uint32  indexCount
+  0A  uint16  boneCount
+  0C  uint16  bones[boneCount]   node indices, skinned only
+
+0x150 is the older version, same thing but firstIndex / indexCount are
+uint16:
+
+  00  uint16  material
+  02  uint16  firstIndex
+  04  uint16  indexCount
+  06  uint16  boneCount
+  08  uint16  bones[boneCount]
+
+
+6. collision and scale
+----------------------
+
+0x601 / 0x602 / 0x603 hold a "Pckd" blob (same format as Collision.txt,
+version 6). at mesh level they fill the three MeshRoot.collision slots of
+the compiled mesh. nodes have their own slots too (601-603 for 0x002/0x003
+nodes, 601/602 for 0x001), compiled MeshElement only keeps two.
+shipped files only use them at mesh level, only 601 and 602, both Pckd.
+
+0x800: float, uniform scale (written to all three axes)
+0x801: float[3], per axis scale

@@ -1,0 +1,22 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: BuilderInformation.bt
+//   Authors: batuhan
+//   Purpose: Dying Light BuilderInformation part (EResType 0xFF)
+//  Category: Game
+//
+// plain text, one "+name[&flags]\n" per line. see BuilderInformation.txt
+//------------------------------------------------
+
+typedef struct {
+    local int64 s = FTell();
+    while (!FEof() && ReadUByte(FTell()) != '\n') FSkip(1);
+    local int64 len = FTell() - s;
+    FSeek(s);
+    char line[len];
+    if (!FEof()) char nl;
+} BuilderLine <read=line>;
+
+while (!FEof())
+    BuilderLine entry;

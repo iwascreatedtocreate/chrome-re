@@ -1,0 +1,214 @@
+.rpack container (RP6L) - chrome engine 6
+=========================================
+
+same layout in dl1 (+ the following / dlcs), bad blood and the dev tools
+(editor_meshes_pc.rpack). the dev tools "*_obj" cache files (.msh_obj,
+.dds_obj) are the same thing, just tiny uncompressed packs. (.dmt_obj
+only shows up as .dmt_obj_dep, a text dependency list, see
+../scripts/Scripts.txt)
+
+template: RP6L_container.bt
+
+little endian, everything packed tight, no padding between tables.
+offsets are absolute file offsets unless said otherwise.
+
+engine names (engine_x64_rwdi.dll / ResPackCompilerConsole_x64_rwdi.exe):
+CResourceDataPack, RDPMainHeader, RDPResourceTypeHeader (= section),
+RDPResourceEntryHeader (= part), RDPLogicalResourceEntryHeader (= file).
+
+
+1. layout
+---------
+
+  RDPMainHeader                            0x24
+  RDPResourceTypeHeader[typeCount]         20 each  (sections)
+  RDPResourceEntryHeader[physCount]        16 each  (parts)
+  RDPLogicalResourceEntryHeader[logCount]  12 each  (files)
+  uint32 nameOffsets[nameOffsetCount]
+  char   namesBlob[namesBlobSize]          NUL terminated strings
+  section data                             right after namesBlob, sections
+                                           back to back in table order
+
+first section's dataOffset == end of namesBlob, except the on-demand one
+in static_load that sits at 0 (sec. 9).
+
+inside a section every part starts on (1 << alignmentLog2), gaps are 0x00.
+
+
+2. RDPMainHeader (0x24)
+-----------------------
+
+  00  char[4]  magic            "RP6L". engine only compares "RP6", the 4th
+                                byte is the platform: 'L' little endian (pc),
+                                'B' big endian (x360 / ps3). has to match.
+  04  uint32   version          1 (GetRDPMainHeaderVersion)
+  08  uint32   flags            bit 0: zlib used. 1 normally, 0 in
+                                common_textures_0/1/2_pc (all raw there).
+                                bits 28-31: platform nibble for the type
+                                version check, 0 on pc. rest 0.
+  0C  uint32   physResCount     parts
+  10  uint32   resTypeCount     sections
+  14  uint32   nameOffsetCount
+  18  uint32   namesBlobSize
+  1C  uint32   logResCount      files, always == nameOffsetCount
+  20  uint32   dataAlignment    low 24 bits: default alloc alignment, the
+                                loader rounds section sizes up to it. 1 on
+                                pc. high 8 bits 0.
+
+
+3. section (RDPResourceTypeHeader, 20 bytes)
+--------------------------------------------
+
+one section = every resource of one EResType, as one block (zlib or raw).
+
+  00  uint32  info
+  04  uint32  dataOffset        absolute
+  08  uint32  unpackedSize
+  0C  uint32  packedSize        0 = raw. otherwise a zlib stream (78 DA)
+                                of packedSize bytes -> unpackedSize bytes
+  10  uint16  resourceCount     non-alias parts pointing in here
+  12  uint16  typeVersion       must match the engine's version for the
+                                type (table in sec. 6) or the pack is refused
+
+info:
+  bits 0-8    type            EResType (9 bit field, all values < 0x100)
+  bits 9-15   0
+  bits 16-23  alignmentLog2   2 (4 bytes) mostly, 4 (16) for Mesh and
+                              BuilderInformation
+  bits 24-27  loadFlags
+                0x01  not loaded with the pack, parts are streamed / loaded
+                      on demand (runtime takes the address from the part,
+                      not the section base). TextureBitmapData.
+                0x02  alloc with alignment 1 instead of header
+                      dataAlignment. every compressed section has it.
+  bits 28-31  memoryPool      0 default, 1 Skin, 2 TextureMipBitmapData
+
+  byte 3 values seen: 0x00 0x01 0x02 0x12 0x20 0x21 0x22
+
+
+4. part (RDPResourceEntryHeader, 16 bytes)
+------------------------------------------
+
+a chunk of bytes inside a section. one file = 1..8 consecutive parts, each
+one in a different section.
+
+  00  uint8   sectionIndex
+  01  uint8   flags           0x10 alias: no data of its own, uses the data
+                                   of parts[aliasPart]. the builder sets it
+                                   for identical Skin parts.
+                              0x01 on every TextureMipBitmapData part
+                              rest 0 (the loader sets bit 0 on some parts
+                              at runtime)
+  02  uint16  logicalIndex    owning file
+  04  uint32  offset          inside the UNPACKED section
+  08  uint32  size
+  0C  uint32  aliasPart       only with 0x10, else 0
+
+alias parts copy offset/size of their target anyway, so either works.
+resourceCount doesn't count them.
+
+
+5. file (RDPLogicalResourceEntryHeader, 12 bytes)
+-------------------------------------------------
+
+  00  uint8   partCount       1..8 (engine keeps partCount-1 in 3 bits)
+  01  uint8   reserved        0
+  02  uint8   type            EResType
+  03  uint8   flags           0x01 always set
+                              0x20 Texture
+                              0x80 BuilderInformation
+                              0x40 never seen
+                              (loader moves 5/6/7 to runtime bits 21/23/22)
+  04  uint32  nameIndex       into nameOffsets[], always == own index
+  08  uint32  firstPart       parts firstPart .. +partCount-1, order in sec. 7
+
+name = cstr(namesBlob + nameOffsets[nameIndex]). no extensions
+("ground_asphalt_a_clr", "acolyte"). "_MESH_", "_TEXTURE_", "_MATERIAL_",
+"_ANIMATION_SCR_", "FX" are the BuilderInformation / Fx names.
+
+
+6. EResType
+-----------
+
+dumped from the type table in ResPackCompilerConsole_x64_rwdi.exe
+(entries {builderName, tag8, name, id, pool, version, minVersion}).
+version = what section.typeVersion has to be.
+
+  id    name                   tag       ver  used in dl1/dlbb
+  0x00  Invalid                INVALID
+  0x10  Mesh                   MESH       15  yes
+  0x11  MeshFixups             MESH_FIX   15  yes
+  0x12  Skin                   SKIN        8  yes
+  0x20  Texture                TEXTURE     2  yes
+  0x21  TextureBitmapData      BITMAP      2  yes
+  0x22  TextureMipBitmapData   STRMBMP     2  yes
+  0x30  Material               MATERIAL   10  no
+  0x31  Shader                 SHADER     10  no
+  0x32  MaterialFixups         MTL_FIX    10  no
+  0x33  MaterialTextures       MTL_TEX    10  no
+  0x40  Animation              ANIM        2  yes
+  0x41  AnimationStream        ANIMSTRM    2  no
+  0x42  AnimationScr           ANIMSCR     2  yes
+  0x43  AnimationScrFixups     ANIMSFIX    2  yes
+  0x44  ANM2Header             ANM_META    1  no
+  0x45  ANM2Payload            ANM_DATA    1  no
+  0x46  ANM2Fallback           ANM_FLBK    1  no
+  0x50  Fx                     FX          2  yes
+  0x65  Sound                  SOUND       1  no
+  0x66  Music                  MUSIC       1  no
+  0x67  Speech                 SPEECH      1  no
+  0x68  SFX_stream             SNDSTRM     1  no
+  0x69  SFX_local              SNDLOCAL    1  no
+  0xF0  VertexData             VERTEXES    1  yes
+  0xF1  IndexData              INDEXES     1  yes
+  0xF2  GeometryData           GEOMETRY    1  no
+  0xF8  TinyObjects            TINYOBJS    5  yes
+  0xF9  TinyObjectsFixups      TINYOBJF    5  no
+  0xFA  DensityMap             TINYOBJD    5  no
+  0xFF  BuilderInformation     BUILDER     1  yes
+
+
+7. parts per file type
+----------------------
+
+  Mesh (0x10)          Mesh, Skin, MeshFixups, VertexData, IndexData
+                       (4 dl1 meshes only have the first 3)
+  Texture (0x20)       Texture, TextureBitmapData, TextureMipBitmapData
+                       or Texture, TextureMipBitmapData (small, not streamed)
+  Animation (0x40)     Animation
+  AnimationScr (0x42)  AnimationScr, AnimationScrFixups
+  Fx (0x50)            Fx (one per pack, "FX")
+  TinyObjects (0xF8)   TinyObjects, VertexData, IndexData  or just TinyObjects
+  BuilderInformation   BuilderInformation
+
+part formats are in the other folders (../texture, ../mesh, ../animation,
+../animscr, ../fx, ../tinyobjects, ../builderinfo).
+
+
+8. reading a file
+-----------------
+
+  for f in files:
+      name = cstr(namesBlob + nameOffsets[f.nameIndex])
+      for k in 0 .. f.partCount-1:
+          p = parts[f.firstPart + k]
+          if p.flags & 0x10: p = parts[p.aliasPart]
+          s = sections[p.sectionIndex]
+          data = inflate_or_copy(s)        # whole section, cache it
+          blob = data[p.offset : p.offset + p.size]
+
+
+9. weird stuff in shipped packs
+-------------------------------
+
+ - static_load_PC.rpack (dl1 and dlbb): the TextureMipBitmapData section
+   (byte 3 = 0x21, streamed + raw) has dataOffset 0 and unpackedSize = the
+   whole file (7340032 / 38797312). so sections CAN overlap. part offsets
+   there are basically file offsets (first one right after the
+   BuilderInformation section), loading screens get read straight from it.
+   always do dataOffset + part.offset, never assume sections don't overlap.
+ - also in static_load the Texture parts are 152 bytes: 151 + 1 byte of
+   padding to the 4 byte alignment, counted into part.size. everywhere else
+   size is 151 and the padding sits between parts.
+ - language folders (DataCn, DataJp, ...) are full replacement packs, same
+   layout.

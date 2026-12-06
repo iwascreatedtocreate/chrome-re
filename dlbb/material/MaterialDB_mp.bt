@@ -1,0 +1,27 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: MaterialDB_mp.bt
+//   Authors: batuhan
+//   Purpose: Dying Light material / shader database (.mp, ABDM)
+//  Category: Game
+// File Mask: *.mp
+//  ID Bytes: 41 42 44 4D
+//
+// directory only, table contents are still todo. see MaterialDB_mp.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    char   name[32];
+    uint32 count;
+    uint32 count2;
+    uint32 offset <format=hex>;
+    uint32 zero;
+} Table <read=name>;
+
+char   magic[4];
+uint32 version;
+uint32 slotCount;
+uint32 flag;
+Table  tables[slotCount];

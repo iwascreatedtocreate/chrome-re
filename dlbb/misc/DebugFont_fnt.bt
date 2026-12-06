@@ -1,0 +1,29 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: DebugFont_fnt.bt
+//   Authors: batuhan
+//   Purpose: Dying Light debug / console bitmap font (.fnt)
+//  Category: Game
+// File Mask: *.fnt
+//
+// see Misc.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    int32 advance;
+    float u0, v0, u1, v1;
+    ubyte flag;
+    ubyte pad[3];
+} Glyph;
+
+char   faceName[64];
+uint32 textureWidth;
+uint32 textureHeight;
+uint32 lineHeight;
+uint32 glyphCount;
+Glyph  glyphs[glyphCount];
+uint16 charMap[65535];        // 0xffff = none
+uint32 hasBitmap;
+if (hasBitmap) uint32 pixels[textureWidth * textureHeight];

@@ -1,0 +1,37 @@
+.locations - editor camera bookmarks ("LCTN")
+=============================================
+
+template: Locations.bt
+
+the editor's saved camera positions for a level (the "Storing locations"
+thing). written / read by DyingLightEditor.exe (+0x326ea0 .. +0x327450),
+camera data goes through CBaseCamera::LoadMemento in engine_x64_rwdi.dll
+(+0x123bf0). the game itself never reads it.
+
+every shipped file (17 of them) is the empty 20 byte version, so the slot
+layout below comes from the code only.
+
+little endian. bool = 1 byte, string = uint16 length + chars (fs::ifile
+operator<< in filesystem_x64_rwdi.dll).
+
+  char[4]  magic      "LCTN"
+  uint32   version    5 (the reader checks it)
+  12 slots, fixed:
+    bool   used
+    if used:
+      CameraMemento
+      string  name
+
+  CameraMemento (87 bytes)
+    bool     b0
+    uint32   v0
+    uint32   v1
+    bool     b1
+    bool     b2
+    uint32   v2[7]
+    float    matrix[12]     camera transform, 3x4
+
+the empty file = magic + version + 12 zero "used" bytes.
+
+todo: field names inside the memento. order and sizes are from
+LoadMemento, there's no non-empty file to check values against.

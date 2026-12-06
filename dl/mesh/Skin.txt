@@ -1,0 +1,130 @@
+skins (EResType 0x12), part 2 of every mesh
+============================================
+
+template: Skin.bt
+
+a "skin" is a named variant of a mesh: which elements are visible, which
+material goes in which slot, two tint colors, plus some extra mesh ops.
+source is the mesh's .skn text file (Skin(), Replace(), ReplaceSurface(),
+Hide(), Show(), HideAll(), ShowAll(), Color()/ColorI()/ColorIA()/
+ColorAlpha(), ColorPreset(), Randomized(), FilterInEditor(), NodePos(),
+GroupPos() ...). ResPackCompiler turns it into the binary below (SkinMgr.cpp,
+engine+0x7e3f60 in the dev tools build). identical sub arrays get deduped,
+so several skins can point at the same bytes.
+
+section v8, memory pool 1. parts can be aliases (part flag 0x10) since
+identical skins of different meshes are shared.
+
+checked on all 107594 skin records of dl1 + dlbb: this layout covers every
+byte of every Skin part, except up to 8 trailing zero bytes of padding on
+16 parts (see the u8 count note at the end).
+
+offsets inside a record are from the START OF THAT RECORD. 0 = not there.
+
+
+1. header
+---------
+
+  00  uint32  skinCount
+  04  uint32  recordsOffset    always 8
+  08  SkinRecord records[skinCount]   0x30 each
+  ..  data pool: 8 byte values, uint16 / uint32 / 12 byte arrays, strings
+
+
+2. SkinRecord (0x30)
+--------------------
+
+  00  uint32  nameOffset           "Default", "no_pave". 0 when the source
+                                   name started with '?'
+  04  uint32  groupMaskOffset      -> uint64 mask, always there. groups /
+                                   tags the engine uses for random skin
+                                   picks (Randomized, Tags). 0 for most
+  08  uint32  string2Offset        second string, 0 everywhere
+  0C  uint32  colorsOffset         -> 2 colors, r,g,b,a bytes, always there.
+                                   the two tint slots of Color(i,..)/ColorI/
+                                   ColorIA/ColorAlpha
+  10  uint32  character1Offset     first arg of Character(s,s), e.g.
+                                   "uber4-head_a", "u4_zm_head_c" (6251
+                                   records), else 0
+  14  uint32  character2Offset     second arg of Character(s,s) (8 records)
+  18  uint16  flags                sec. 3
+  1A  uint8   materialRemapCount   8 bit, wraps above 255 (sec. 5)
+  1B  uint8   elementListCount
+  1C  uint8   nodeEntryCount
+  1D  uint8   meshOpCount
+  1E  uint16  reserved             0
+  20  uint32  materialRemapOffset  -> MaterialRemap[materialRemapCount]
+  24  uint32  elementListOffset    -> uint16[elementListCount]
+  28  uint32  nodeEntryOffset      -> uint8[4][nodeEntryCount]
+  2C  uint32  meshOpOffset         -> MeshOp[meshOpCount]
+
+count == 0 <=> offset == 0 for all four lists. one exception in the whole
+game: a record whose remap count wrapped to 0.
+
+
+3. flags (+0x18)
+----------------
+
+set by the .skn parser:
+  0x0001  ShowAll()
+  0x0002  HideAll()
+  0x0004  FilterInEditor()
+  0x0008  Randomized()
+  0x0020  declared by a ColorPreset(...) block (never in shipped packs)
+  0x0040  regular skin statement while the parser's "new skins" byte is on
+          (most skins)
+  0x0080  has material replacements (materialRemapCount != 0)
+  0x0100  color[0] rgb set
+  0x0200  color[1] rgb set
+  0x0400  color[0] alpha set
+  0x0800  color[1] alpha set
+  0x1000-0x8000  never set
+
+how often (all records): 0x80 50372, 0x40 44812, 0x04 33121, 0x01 21586,
+0x02 12657, 0x100 9547, 0x200 7986, 0x400 6312, 0x08 33, 0x800 10.
+common values: 0x81 0x44 0xC4 0xC2 0x381 0x2C2 0x444
+
+
+4. lists
+--------
+
+MaterialRemap (4 bytes):
+  uint16 slot       mesh material slot (< slotCount, see Mesh.txt 3.7)
+  uint16 material   index into the mesh's material table
+  e.g. road_trn_0909_ot_a, 5 slots, 9 materials:
+     "Default"          (0,0)(1,1)(2,2)(3,3)(4,4)
+     "Historic_square"  (0,0)(1,1)(2,2)(3,5)(4,4)  slot 3 = pave_square_def_b.mat
+     "no_pave"          ...(3,8)...               slot 3 = null.mat
+  slot < slotCount and material < materialCount holds in all 27996 records
+  that have remaps.
+
+elementList (uint16):
+  bits 0-13   mesh element index
+  bits 14-15  0 or 3 (3 on 18557 of 73436 entries): element gets the
+              opposite visibility of the skin's default (hide/show list)
+
+nodeEntry (uint8[4]): a,b <= 0x12, c,d mostly 0 (12 12 00 00,
+  00 0A 00 00, 11 11 00 00). comes from the skin's 6 byte NodePos/GroupPos
+  style list, the compiler keeps 4 of the 6 bytes.
+
+MeshOp (12 bytes):
+  uint32 a      bits 0-27 value or relative offset, 28-31 zero
+  uint32 b      bits 0-27 value or relative offset, 28-31 zero
+  uint32 info   bits 0-6 itemCount (1..127), bit 7 always 1, rest 0
+  itemCount == 1: a and b are the values (uint16 range)
+  itemCount  > 1: a and b are SIGNED 28 bit offsets from the start of this
+                  MeshOp to uint16[itemCount] arrays (shared between ops
+                  and records)
+  b < mesh materialCount on 99% of single item ops, so b = material
+  indices and a = what the op applies to (surface / element numbers).
+  looks like ReplaceSurface() style stuff.
+
+
+5. gotcha: 8 bit counts
+-----------------------
+
+the compiler writes the four counts as bytes (mov byte ptr). 16 meshes in
+wasteland_PC.rpack (wasteland_buildterrain_*) have more than 255 remap
+entries. the full array is there (e.g. 267 entries) but the count byte says
+267 & 0xFF = 11. for those use
+(offset of the next data block - materialRemapOffset) / 4.

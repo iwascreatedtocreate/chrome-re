@@ -1,0 +1,94 @@
+collision blobs inside Mesh parts ("Pckd" / "MtgH")
+===================================================
+
+template: Collision.bt. cut the blob out of the Mesh part first: it's a
+typeId 16 block in MeshFixups, pointed to by MeshRoot.collision0/1/2 or
+MeshElement.collision0/1.
+
+two kinds, first 4 bytes tell them apart. layouts come from the engine's
+endian swap / writer code (engine_x64_rwdi.dll dev tools build, +0x758a90 /
++0x7585e0 for Pckd, +0x5b6d30 / +0x5b6f70 for MtgH). checked on all 8760
+Pckd and 347 MtgH blobs of dl1 + dlbb.
+
+
+1. "Pckd" - triangle collision mesh with a bvh
+----------------------------------------------
+
+  00  char[4]  magic       "dkcP" on disk ('Pckd' as a le u32)
+  04  uint32   version     6
+  08  uint32   bodySize    blob = 16 + bodySize
+  0C  uint32   reserved    0
+  10  body                 all offsets below are from the body start
+
+body header (0x30):
+  00  uint32  reserved0         0
+  04  uint32  reserved1         0
+  08  uint32  primitivesOffset  -> Primitive[primitiveCount]  0x20 each
+  0C  uint32  partsOffset       -> CollPart[partCount]        0x40 each
+  10  uint32  hullsOffset       -> Hull[hullCount]            0x40 each
+  14  uint32  primitiveCount    0 everywhere
+  18  uint32  partCount         usually 1
+  1C  uint32  hullCount         0, >0 in 742 blobs
+  20  uint32  bodySizeA         == bodySize (21 blobs differ)
+  24  uint32  bodySizeB         == bodySize
+  28  uint32  reserved2         0
+  2C  uint32  extra             0 or some per blob 32 bit value
+
+if bodySizeB - hullsOffset > hullCount*0x40 there are 8 more uint32 (32
+bytes) after the hull array.
+
+Primitive (0x20): 7 x uint32/float, uint16, uint16. never actually used.
+
+CollPart (0x40):
+  00  float[4]  boundsMin        xyz, w = 1.0
+  10  float[4]  boundsMax        xyz, w = 1.0
+  20  uint32    nodesOffset      -> BvhNode[nodeCount]
+  24  uint32    trianglesOffset  -> CollTriangle[triangleCount]
+  28  uint32    verticesOffset   -> float[3][vertexCount]
+  2C  uint32    nodeCount
+  30  uint32    triangleCount
+  34  uint32    vertexCount
+  38  uint32    triExtraOffset   -> float[6][triangleCount] or 0 (21 blobs)
+  3C  uint32    partId           differs per part
+
+BvhNode (8 bytes):
+  uint16 header    bit 15 = leaf
+  leaf:      uint16 pad + uint32 first triangle
+  internal:  6 bytes quantized child bounds (3 min bytes, 3 max bytes,
+             relative to the part bounds)
+
+CollTriangle (8 bytes): uint16 v0, v1, v2 (< vertexCount), uint16 material /
+surface flags (small numbers).
+
+Hull (0x40): uint32[3], uint16, uint16, uint32[12]
+
+arrays in the body start on 16 byte boundaries. the padding is NOT zeroed,
+it's leftover exporter memory (you'll see it right after the node array).
+ignore it.
+
+
+2. "MtgH" - heightfield (terrain meshes, "*_buildterrain_*")
+------------------------------------------------------------
+
+  00  char[4]   magic      "HgtM" on disk ('MtgH' as le u32)
+  04  uint32    version    1
+  08  uint32    blobSize   whole blob incl. header
+  0C  float[3]  position   world position of the piece
+  18  uint32    tileCount
+  1C  Tile      tiles[tileCount]
+  ..  uint32    padding    0, last 4 bytes, counted in blobSize
+
+  Tile
+    uint32    n            samples per side (9, 17, 33, 65, 129)
+    float[3]  boundsMin
+    float[3]  boundsMax
+    uint32    samples[n*n] row major, spacing =
+                           (boundsMax.x - boundsMin.x) / (n - 1), 0.25..4 m
+
+  sample:
+    bits 0-15   height = value / 1024.0 - 64.0
+    bits 16-23  0xFF solid, 0x00 hole (no collision, height is garbage).
+                55 / 56 / 198 on a few hundred samples
+    bits 24-31  surface material id (mostly 0..6, 64 / 65 too)
+
+solid sample heights always stay inside boundsMin.y .. boundsMax.y.

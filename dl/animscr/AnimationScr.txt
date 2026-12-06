@@ -1,0 +1,93 @@
+animation scripts: AnimationScr (0x42) + AnimationScrFixups (0x43)
+==================================================================
+
+templates: AnimationScr.bt (main part), AnimationScrFixups.bt (fixups)
+
+compiled anim script: the list of animations an object / character can play
+(name, speed, frame range, blend) plus timed events (sounds, fx, ...).
+file = 2 parts, AnimationScr + AnimationScrFixups, section v2. checked on
+all 4834 unique AnimationScr resources of dl1 + dlbb, both parts get read
+to the last byte.
+
+
+1. AnimationScr part
+--------------------
+
+  AnimRecord  records[N]     N = AnimationScrFixups.recordCount
+  EventKey    keys[K]        K = sum of records[i].keyCount
+  char        strings[]      NUL terminated names until end of part
+
+  AnimRecord (0x38)
+  00  uint32  nameOffset    into strings[]
+  04  uint32  packValue     same in every record of every AnimationScr of
+                            one rpack (516 menu_lvl_new, 413 / 467 slums,
+                            588 common_anims). written by the pack compiler,
+                            nothing inside the part uses it
+  08  uint32  reserved0     0
+  0C  uint32  reserved1     0
+  10  uint32  playMode      1 (435k records), 0 (11k), 2, 3, rarely 30
+  14  float   blendTime     seconds (0.0 0.1 0.2 0.3 0.5 0.9 ...)
+  18  float   fps           30, 60, 45, 40, 27, 20 ...
+  1C  float   startFrame
+  20  float   endFrame      0 = whole animation
+  24  float   reserved2     0.0
+  28  uint64  keysPtr       0 on disk, runtime pointer to the record's first
+                            key. keys go in record order: record 0 owns
+                            keys[0..keyCount0-1] and so on
+  30  uint32  keyCount
+  34  uint32  scriptValue   constant per resource: 0x7FF9, 0x5C, 0x8F, 0x94
+                            or 0
+
+the ANM2 resource (0x40) played by record i = AnimationScrFixups.animRefs[i]
+(often the same as the record name).
+
+  EventKey (12 bytes)
+  00  uint16  frame
+  02  uint16  tagId         only != 0 on marker keys (eventIndex == -1):
+                            anim tag id (foot step, hit window ...)
+  04  int32   eventIndex    into AnimationScrFixups.events[], -1 = marker
+  08  uint16  boneIndex     0xFFFF = none, else 0, 1, 2 (side / attach slot)
+  0A  uint16  keyFlags      0 or 1
+
+
+2. AnimationScrFixups part
+--------------------------
+
+  uint32  recordCount     N
+  uint32  eventCount      E
+  Event   events[E]
+  char    animRefs[N][]   N NUL terminated Animation (0x40) names, record
+                          order
+
+  Event
+      uint32   commandCount    almost always 1, up to 4
+      Command  commands[commandCount]
+
+  Command
+      char     name[]          playsound23d, playplayersound6, playfx,
+                               playsound3d, playaisound, playsound2d,
+                               enableupdateextents, setragdollbehaviorontarg...,
+                               playforcefeedback, showelement, hideelement
+      uint32   paramCount
+      Param    params[paramCount]
+
+  Param (1 byte tag + value)
+      'i' (0x69)  int32
+      'f' (0x66)  float
+      's' (0x73)  NUL terminated string (sound / fx file, bone name ...)
+      'v' (0x76)  float[3]
+
+e.g. anim_slums_door_a, 22 events, one of them:
+  1 command, "playfx", 6 params:
+     s "door_strugle_sequence.fx", v (0,-1,0), s "bone_door", i 1,
+     v (0.5, 2.0, -0.15), i 1
+
+
+3. small ones
+-------------
+
+props usually have N records and no events:
+  AnimationScr       = N records + N names
+  AnimationScrFixups = { N, 0, N anim names }
+e.g. keyboard_a: records "keyboardtyping_pose", "keyboardtyping_type",
+both play the animation "keyboard_a".

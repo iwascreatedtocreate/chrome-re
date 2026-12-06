@@ -1,0 +1,287 @@
+level chunk files: .map .exp .bak .ba1 .ba2 .ba3 .object .eds
+===============================================================
+
+template: LevelChunks.bt
+
+one format, several jobs:
+
+  .map            editor level (DevTools workshop projects, Template)
+  .bak .ba1-3     editor's rotating backups of the .map, byte for byte the
+                  same format
+  .exp            exported level (pak files + workshop), same chunks minus
+                  the editor-only ones
+  .object         a single saved object (root is one 0x76 chunk, no level)
+  .eds            editor selection (Developer Tools DW/Data/selections),
+                  a few objects saved together
+
+the runtime doesn't load these, it loads the compiled level (.sobj,
+.light, .navmesh ... see the other notes). this is the editor side.
+
+writer is CLevel::SaveChunks and friends in engine_x64_rwdi.dll
+(BeginChunk +0x2bc20, EndChunk +0x2bcd0, object reader +0x2ae00). checked
+on all 144 files (60 exp, 41 map, 42 backups, 1 object): every file is one
+chunk tree that ends exactly at the file end, every 0x79 property block
+parses to its 0xFF terminator (1354103 blocks).
+
+
+1. chunks
+---------
+
+packed, no alignment at all:
+
+  uint16  id
+  uint32  size      bytes of data, header not counted
+  data[size]
+
+containers just hold more chunks in their data. which ids are containers
+isn't stored anywhere, you have to know them:
+
+  0x0000  root (the level), the file is one of these
+  0x0076  object
+  0x0078  game script object (has movie stuff inside)
+  0x007A  children of an object
+  0x0008  trees
+  0x0032 0x0034 0x004C   movie data blocks (inside 0x78)
+
+strings are always  uint16 length + chars, no NUL.
+
+
+1.1 .eds wrapper
+
+.eds doesn't start with a 0x0000 root, it has its own top level (same
+chunk header, different ids, checked on all 1154 files):
+
+  0x0002  string    selection name, "fx_ashes_burning_a#00002"
+  0x00E4  uint32    version (18..30, 30 in most)
+  0x0009  48        float 3x4 matrix, the selection's pivot
+  0x000A  uint32    object count the editor stored. == number of 0x0001
+                    chunks in 688 files, bigger in the rest
+  0x0001  container one per object, holds the object chunks of sec. 3
+                    directly (0x0077 class first)
+  0x0005  1         end, value 1 (21 files have 0)
+
+
+2. level (root 0x0000)
+----------------------
+
+children in this order (from SaveChunks, ids that a file doesn't need are
+just skipped):
+
+  0x0077  string      class, "LevelDI"
+  0x00E4  8           "MVER" + uint32 map version (30 in every file)
+  0x003D  uint32      object kind (see 3.)
+  0x0013  uint32
+  0x1694 0x169B 0x145A 0x145B 0x03F7 0x03FF 0x0401 0x0405 0x040D 0x040F
+  0x0412 0x0413       editor state, .map only (0x145A / 0x145B also in .exp)
+  0x0002  32          grid: float minX, maxX, minY, maxY, minZ, maxZ,
+                      cellX, cellZ   (example map: +-1000, cell 20)
+  0x0010  0 / 2       grid end marker
+  0x0008  container   trees ("[CLevel::SaveChunks] trees")
+  0x00D5  4           mesh visibility parameters
+  0x0076  container   grid objects, one chunk per object
+  0x0078  container   game script objects, one chunk per object
+  0x0020              movies
+  0x005D              occluders
+  0x0081 / 0x00F3     terrain v.2 start / end
+  0x009C              roads
+  0x00B0              decals
+  0x00BB              shapes
+  0x00BF              lofter
+  0x0014 0x007D 0x0016 0x0079 0x007C 0x007A
+                      the level is an object too, same chunks as 3.
+  0x0136              CGSObject data
+  0x0139              env probes
+
+the log strings next to each BeginChunk in SaveChunks are where these names
+come from.
+
+
+3. object (0x0076 / 0x0078 / inside 0x007A)
+-------------------------------------------
+
+  0x0077  string     class name: "ModelObject", "LightObject", "SpawnPoint",
+                     "SelectionObject", "FXEmitter" ... (0x0017 is accepted
+                     too by the reader)
+  0x003D  uint32     fallback kind, used when the class name isn't
+                     registered: 1 GameObject, 0x4000 EditorRenderableObject,
+                     0x4001 default, 0x4002 LightObject, 0x4003 MarkerObject,
+                     0x4004 ...
+  0x145A  24         editor: 400, 300, 1, 16, 2, 0 on every object
+  0x0413  26+        editor
+  class specific chunks (sec. 5)
+  0x00DF  48         world matrix, float 3x4 (CControlObject)
+  0x00BE  8          uint32 mode, uint32 flags (CControlObject)
+  0x0089  var        editor comment (CControlObject)
+  0x013A  uint32     0 (CControlObject)
+  0x0014  uint32     object id
+  0x007D  uint64     persistent id, skipped when -1
+  0x0016  string     object name ("" mostly)
+  0x00A7  string     second name string, only written when not empty
+  0x0079  props      property block (sec. 4)
+  0x007C  uint32     parent object id, 0xFFFFFFFF = none
+  0x007A  container  child objects
+
+
+4. 0x0079 property block
+------------------------
+
+self describing, this is where most gameplay settings live
+(MeshName, SkinName, m_EnemyPreset, m_NpcAttractAnim, ...):
+
+  repeat:
+    uint8   type          0xFF = end of block
+    uint16  nameLength
+    char    name[nameLength]
+    uint32  valueSize
+    byte    value[valueSize]
+
+  type  value
+  0x02  uint8
+  0x03  int16
+  0x04  uint16
+  0x05  int32
+  0x06  uint32
+  0x07  int64
+  0x08  uint64
+  0x09  float
+  0x0B  bool (1 byte)
+  0x0C  string (uint16 len + chars)
+  0x0D  float2
+  0x0E  float3 (positions, colors: EditorMeshColor)
+  0x11  object reference, uint32 id, 0xFFFFFFFF = none
+  0x14  enum, uint32
+  0x15  flags, uint32
+  0x16  object reference array: uint32 count + uint32 ids[count]
+  0x1A  string (uint16 len + chars), picked from a list in the editor
+        (m_DialogSpeakerName)
+  0x1E  string array: uint32 count + strings
+  0x1F  string (uint16 len + chars), tag / slot names (m_AttachSlots[0])
+  0x26  float3 array: uint32 count + float3[count]   (m_Points)
+  0x28  byte array: uint32 count + bytes             (m_Faces)
+
+1431 different (type, name) pairs show up in the shipped files. the top
+ones: MeshName, SkinName, m_QEnableState, EditorMeshName,
+m_LEnableState, EditorMeshColor, m_BlockVehicle, EditorMeshAlpha.
+
+todo: 0x1A / 0x1F vs 0x0C - same bytes, different editor widget. no
+difference on disk.
+
+
+5. class specific chunks
+------------------------
+
+  ModelObject (writer +0x1694f5):
+    0x00C4  72     uint32 flag byte, uint32, then 4 x 16 bytes (mesh
+                   color / attribute vectors, IModelObject::SetMeshColor /
+                   SetMeshAttribute live right next to it)
+    0x00CB  20     8 + 8 + 4 bytes of per model settings
+    0x00F7  1 / var  bool, bigger when extra data follows
+  LightObject (writer +0x15c1f8):
+    0x0130  var
+    0x013D  24
+  others seen inside objects: 0x003A (24) + 0x012F (var) together,
+  0x0089 comments, 0x013A.
+
+  movie data (0x0032 / 0x0034 / 0x004C inside 0x0078), written by the
+  IMovie / CMovieManager code: 0x0024-0x0031, 0x0035, 0x0047-0x004D,
+  0x0083-0x008C, 0x0097, 0x00B6-0x00B9, 0x00CF, 0x00D3, 0x00D6,
+  0x00DC-0x00DE, 0x00E5-0x00E7, 0x00EF-0x00F2, 0x012E, 0x0134,
+  0x0135, 0x013B, 0x013C, 0x013F.
+  0x0078 itself also has 0x003C 0x003E 0x003F 0x0040 0x0041 (uint32 /
+  uint16) and 0x0132 (96), 0x0138, 0x00CD.
+
+  trees (0x0008): 0x00CC, 0x00E1 (CTreeTypeIdentifier) + objects.
+  roads write 0x009F 0x00A3 0x00E8 0x013E, decals 0x00B2 0x00B3 0x00D0-0x00D2,
+  lofter 0x00C0, 0x012D (surface), 0x00F4, 0x00F6.
+
+todo: payload layout of the movie track chunks, terrain v.2, roads,
+shapes, lofter and decal chunks. ids, parents and sizes are known and
+listed in the table below, the field by field layout of those payloads
+isn't done yet.
+
+
+6. all ids seen
+---------------
+
+  id    parent(s)    size        count
+  0000  file         var         968 (143 roots, the rest are empty 0x0000
+                                 markers inside other data)
+  0002  0            32          169
+  0008  0            container   143
+  0010  0            0 / 2       143
+  0013  0            4           143
+  0014  objects      4
+  0016  objects      var (string)
+  0020  0            var         143
+  0024  32           var
+  0025-0028 34       var
+  0029  32/34        var
+  002A  34           var
+  002E  32           var
+  0031  34           var
+  0032  78           container   1283
+  0034  78           container   2949
+  0035  34           5
+  003A  76           24          3380
+  003C 003E 003F 0040  78  4     1283 each
+  0041  78           2
+  003D  objects      4
+  0047  32           var
+  0048 0049 004A 004D  4C var
+  004C  78           container   240
+  005D  0            var         143
+  0076  0 / file     container   1326014
+  0077  objects      var (string)
+  0078  0            container   3193
+  0079  objects      var (props)
+  007A  76 / 0       container   24753
+  007C  objects      4
+  007D  76/78/0      8
+  0081  0            var         143
+  0087 0088  34      var
+  0089  76           var         13733
+  0097  32 / 4C      var
+  009C  0            var         143
+  00A7  76 / 78      var (string)
+  00B0  0            var         4
+  00B6  4C           var
+  00B7 00B8 00B9  34 var
+  00BB  0            var         143
+  00BE  76           8
+  00BF  0            var         60
+  00C4  76           72
+  00CB  76           20
+  00CC  8            var
+  00CD  78           var
+  00D3  4C           var
+  00D5  0            4
+  00D6  32 / 34      var
+  00DC 00DD 00DE  34 var
+  00DF  76 / 34      48
+  00E1  8            var
+  00E4  0            8
+  00E5  32           var
+  00E6  34           4 / 8 / 12
+  00E9  34           4
+  00EB  34           1
+  00F3  0            var
+  00F7  76           1 / var
+  012E  32 / 34      var
+  012F  76           var
+  0130  76           var
+  0132  78           96
+  0134 0135  32      var
+  0136  0            var
+  0138  78           var
+  0139  0            var
+  013A  76           4
+  013B 013C 013F  34 var
+  013D  76           24
+  03F7  0            var (string list), .map only
+  03FF 0401 0412  0  4, .map only
+  0405 040D 040F  0  0, .map only
+  0413  objects      26+
+  145A  objects / 0  24
+  145B  0            var
+  1694  0            10, .map only
+  169B  0            4, .map only

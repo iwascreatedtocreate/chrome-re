@@ -1,0 +1,60 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Navmesh.bt
+//   Authors: batuhan
+//   Purpose: Dying Light nav mesh (.navmesh, NAVM)
+//  Category: Game
+// File Mask: *.navmesh
+//  ID Bytes: 4E 41 56 4D
+//
+// see Navmesh.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint32 tileKey[3];
+    uint32 polyCount;
+    float  agentRadius;
+    float  agentHeight;
+    float  agentClimb;
+    float  boundsMin[3];
+    float  boundsMax[3];
+    float  extentMin[3];
+    float  extentMax[3];
+
+    uint32 n0; if (n0) struct { uint16 w[5]; } polys[n0];
+    uint32 n1; if (n1) uint16 a1[n1];
+    uint32 n2; if (n2) uint16 a2[n2];
+    uint32 n3; if (n3) ubyte  a3[n3 * 2];   // rol 3 on write
+    uint32 n4; if (n4) uint16 a4[n4 * 2];
+    uint32 n5; if (n5) uint16 a5[n5];
+    uint32 n6; if (n6) uint16 a6[n6 * 4];
+    uint32 n7; if (n7) uint16 a7[n7];
+    uint32 n8; if (n8) ubyte  a8[n8];
+    uint32 n9; if (n9) struct { ubyte b[26]; } a9[n9];
+
+    ubyte hasExtra;
+    if (hasExtra) {
+        uint32 extraCount1; if (extraCount1) uint16 extra1[extraCount1];
+        uint32 extraCount2; if (extraCount2) struct { ubyte b[24]; } extra2[extraCount2];
+    }
+} Tile <read=Str("%u %u %u", tileKey[0], tileKey[1], tileKey[2])>;
+
+typedef struct {
+    uint32 count;
+    if (count) uint32 tileIndex[count];
+} Bucket;
+
+char   magic[4];
+uint32 version;
+float  origin[3];
+float  tileWidth;
+float  tileDepth;
+uint32 hashMask;
+uint32 a;
+uint32 b;
+uint32 c;
+uint32 tileCount;
+if (tileCount) Tile tiles[tileCount] <optimize=false>;
+Bucket buckets[hashMask + 1] <optimize=false>;

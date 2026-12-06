@@ -1,0 +1,95 @@
+small / leftover binary formats
+===============================
+
+templates: DebugFont_fnt.bt, Curve_dat.bt
+
+
+Debug.fnt / console.fnt - bitmap font
+-------------------------------------
+
+Engine/Data/Debug.fnt (dev tools + bad blood). the debug / script console
+font. reader: engine_x64_rwdi.dll +0x7a8c80. the one shipped file
+(396010 bytes) adds up exactly with the layout below.
+
+little endian.
+
+  char[64]  faceName       "Microsoft Sans Serif"
+  uint32    textureWidth   256
+  uint32    textureHeight  256
+  uint32    lineHeight     13
+  uint32    glyphCount     113
+  Glyph     glyphs[glyphCount]       24 bytes each
+  uint16    charMap[65535]           glyph index per utf-16 code unit,
+                                     0xFFFF = no glyph
+  uint32    hasBitmap                1
+  uint32    pixels[textureWidth * textureHeight]   rgba8 atlas
+
+  Glyph
+    int32   advance       pixels
+    float   u0, v0        atlas uv, top left
+    float   u1, v1        bottom right
+    uint8   flag          1
+    uint8[3] pad          junk
+
+
+Curve.dat - editor curve presets (BIG endian)
+---------------------------------------------
+
+Engine/Data/Curve.dat. vehicle tuning curves (air_resistance,
+car_engine_torque_*, tarmac_slip_ratio_* ...). the only big endian file
+in the whole install. 46 curves, parses to the exact end.
+
+  repeat until eof:
+    uint8   one          1
+    uint16  nameLength
+    char    name[nameLength]
+    uint16  resolution   100, 50, 200, 25 (samples when baked)
+    float   xMin
+    float   xMax
+    float   yMin
+    float   yMax
+    uint16  pointCount
+    float   points[pointCount * 2]     x, y pairs
+
+
+terrain.dat - terrain patch index tables
+----------------------------------------
+
+data/terrain.dat in Data0.pak, same bytes as dev tools
+Engine/Data/Terrain.dat (256520 bytes).
+
+  uint32  magic      0xAABB2002
+  uint32  version    6
+  uint32  6144
+  then uint16 triangle index lists (the patch / lod / stitching
+  variants the terrain renderer picks from) and a small table of
+  { uint32 6, uint32 0, uint16 x4 } records at the end.
+
+todo: exact table layout. no reader found by magic, CTerrainNew::Load
+pulls it in somewhere.
+
+
+*_synctomap.bin - editor object id map
+--------------------------------------
+
+only in an editor tool's backup folder (workshop/.../.dldt_mcp/backups).
+3373 records of 12 bytes:
+
+  uint64  persistentId    same value the level stores in chunk 0x007D
+  uint32  objectId        chunk 0x0014
+
+editor side only.
+
+
+standard formats that just use their own extension
+--------------------------------------------------
+
+  .shcache   plain DXBC (d3d11 compiled shader blob), one per shader
+             permutation in assets_pc/shcache_dx11/xx/<hash>.shcache
+  .dds2      plain DDS (written by nvtt), editor thumbnails in
+             DW/Data/Previews/<asset>.<ext>.dds2
+  .dds       DDS
+  .bik       bink video
+  .pak       zip (store / deflate)
+  .stl       3d printer models in Extras (plain binary STL)
+  .xcf .png .jpg .mp3 .pdf .rtf .cer  what they say they are

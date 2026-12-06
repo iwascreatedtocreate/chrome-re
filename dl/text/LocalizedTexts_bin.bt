@@ -1,0 +1,23 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: LocalizedTexts_bin.bt
+//   Authors: batuhan
+//   Purpose: Dying Light localized string tables (*_texts_*.bin, icons_*.bin)
+//  Category: Game
+// File Mask: *.bin
+//
+// key (ascii) -> text (utf-16). see LocalizedTexts_bin.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    uint16 keyLength;
+    char   key[keyLength];
+    uint16 textLength;              // utf-16 units
+    if (textLength) wchar_t text[textLength];
+} Entry <read=key, optimize=false>;
+
+uint32 version;     // 1
+uint32 count;
+if (count) Entry entries[count];

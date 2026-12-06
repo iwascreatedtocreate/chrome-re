@@ -1,0 +1,154 @@
+chrome engine text scripts
+==========================
+
+no templates, these are text. this covers ~24k files: .scr .def .pre .loot
+.phx .chs .als .bel .bhv .collision_sfx .fm .mpcloth .osc .pci .ppfx .rls
+.scd .startprop .mtt .mth .met .df2 .rscr .rules .fx .data, plus the
+*_obj_dep files the resource compiler writes. numbers below are from
+running over every one of them (loose + inside the paks).
+
+encoding: 8 bit ascii / latin1, 157 files are utf-16le with a BOM
+(mostly .scr). line comments //, block comments /* */ (370 files).
+
+there are two syntaxes. a file is one or the other, the extension doesn't
+always tell (.scr has both: 5604 old style, 2695 new style).
+
+
+1. command style ("old" scripts)
+--------------------------------
+
+a file is a list of commands. a command can open a block:
+
+  Name(arg, arg, ...)
+  Name(args)
+  {
+      Child(args)
+      ...
+  }
+
+  arg  := "string" | number | [x, y, z] | identifier (a constant / enum
+          from an included .def, e.g. SEVERITY_LIGHT)
+  numbers: 1, -2, 0.1, 1e-3. vectors: [0, -9.80, 0]
+  "!include("file.def")" pulls in another file (3619 files use it)
+  a trailing ';' after a command is allowed and ignored
+
+there's no control flow, the engine walks the commands in order and each
+loader picks the ones it knows (e.g. Fx: EmiterDef() / ParticleDef(),
+physics: WorldParams(), SetGravity(...)). unknown commands are skipped.
+
+examples:
+
+  !include("body_elems.def")
+  DestroyedHeadParts("zombie_head_part_XX.msh", 4)
+  MeatParts(SEVERITY_LIGHT, DAMAGE_TYPE_MEAT_NO_CUT, BODY_HIT_REGION_HEAD)
+  {
+      AddMeatPart("body_remains_f.msh", 1)
+  }
+
+  EmiterDef()                 (.fx, 12982 files, the source of the rpack
+  {                            Fx resource, see ../fx/Fx.txt)
+  Meter()
+  Space("world")
+  GenType("one_time")
+  ...
+  }
+
+
+1.1 schema: .def in command style
+
+.def files declare which commands exist and what they take:
+
+  !CommandName(i, f, s)       one letter per argument:
+                                i  int
+                                f  float
+                                s  string
+                                v3 vector (3 floats)
+                              a name can follow the letter: sMapName,
+                              fX / fY / fZ (still the same type)
+  !CommandName()              no arguments
+  $CONSTANT  (i, 0)           a named constant, type + value
+  $SRF_UNKNOWN (i, 0)
+
+counted over all paks: i 660, f 515, s 501, v3 42 arguments; constants
+are int (1300) or string (151).
+
+the *_obj_dep files are command style too:
+
+  Version(106)
+  ResPackVersion(1)
+  Source("data/objects/shadow_caster.dmt", "1DD483060791140")
+  Dependency("data/shaders/.../engineflags.met", "1DD483060954BD0")
+  ResVersion("_BUILDER_INFORMATION_", 1, 32)
+
+  (the hex strings are FILETIME stamps, the comment after them is the
+  same stamp written out)
+
+
+2. structured style ("new" scripts)
+-----------------------------------
+
+c-like, used for presets, materials, render loops, inventory, sounds:
+
+  import "chunk_objects_syntax.def"
+  using engineflags;
+
+  export int DeadBody = 1;               constants for other files
+  export float zbuffer_max = 0.999999;
+
+  sub main()                             a function, args can default:
+  {                                      sub None(float f_value = 0.0,
+      Class("AcidEmitter");                       string s_name = "none")
+      Attribute("m_LEnableState", "1");
+      use Behaviour_Driver(...);         'use' calls another sub /
+                                         preset and inlines it
+      if (e_path == SM50) { ... } else { ... }
+  }
+
+  public class att_standard : MttConst   material templates (.met)
+  {
+      public string_dat dif_0_tex;
+      public float_dat ...;
+  }
+
+keywords seen (counts over all files): use 16765, true / false, export
+8131, int 7666, sub 5972, float 4395, if 3271, string 2591, class 2311,
+import 2188, for 1835, public 1532, float_dat 1006, string_dat 938,
+new 936, bool_dat 699, vec3 501, static 461, using 453, else 397,
+int_dat 359, void 253, bool 238, enum 135, return 117, while 59,
+override 53, vec4 38, switch / case 34, struct 12, const 11.
+
+calls end with ';' here, blocks with { }. "::" shows up in names
+("CModelObject::MeshName", "Encounter::EncounterBlockArea").
+
+
+3. which extension is what
+--------------------------
+
+  ext            style  what it is
+  .scr           both   everything: game config, ui, campaigns, inventory,
+                        presets, editor settings
+  .def           both   schemas / constants (command style) or exported
+                        constants (structured)
+  .pre           struct editor presets for object classes
+  .df2           struct editor defaults per class (DW/Data/Defaults)
+  .loot          struct loot tables / inventory constants
+  .als           struct preset aliases (humanai.pre.als)
+  .bhv           struct ai behaviour (driver.bhv)
+  .chs           struct destructible chunk object settings
+  .collision_sfx struct collision sound presets
+  .osc           struct object sequence presets
+  .ppfx          struct post process / render loop
+  .rscr          struct resource compiler config (Engine.rscr, game.rscr)
+  .mtt .mth .met struct material system types / constants / templates
+  .data          struct shader constant tables
+  .bel           cmd    body elements (dismemberment parts)
+  .phx           cmd    ode physics setup
+  .pci           cmd    physics chunk info (Chunk("x.msh") { ... })
+  .mpcloth       cmd    mesh part cloth
+  .scd           cmd    varlist defaults
+  .startprop     cmd    map start properties
+  .rls           cmd    render loop shader
+  .fm            cmd    font metrics (Name, MapWidth, FontHeight, Char(...))
+  .rules         cmd    resource pack compiler rules
+  .fx            cmd    effect definitions
+  *_obj_dep      cmd    resource compiler dependency lists

@@ -1,0 +1,37 @@
+.navtile / .navgeom - nav mesh builder cache ("NAVT", gzip)
+===========================================================
+
+no template (gzip, inflate first).
+
+intermediate files of the nav mesh build (NavMeshBuilderConsole /
+the editor), written to data/maps/<level>/navmeshgeoms/<level>NNNNN.*.
+NNNNN is the tile number. the game never loads them, it loads the final
+.navmesh (Navmesh.txt). only one workshop project in this install has
+them (10 navtile + 9 navgeom).
+
+both are plain gzip files. inside both start with the same header,
+written by engine_x64_rwdi.dll +0x50c4a0 (read back at +0x50c6c3):
+
+  00  char[4]   magic        "NAVT"
+  04  uint32    version      0x1C (same as NAVM)
+  08  uint32    0x15
+  0C  uint32    0x3C         size of the block below
+  10  uint32    hash         changes per tile
+  14  float[3]  boundsMin    -1000 x3
+  20  float[3]  boundsMax    1000 x3
+  2C  float     tileWidth    100
+  30  float     tileDepth    100
+  34  uint32    400
+  38  uint16    0xFFFF
+  3A  ...       padding up to 0x40
+
+  40  build settings, the same block the level stores in chunk 0x145B
+      (see LevelChunks.txt): uint32 21, float 0.1, 0.02, 100, 1.8, 0.4,
+      0.25, 45, 32, 30, 0.2, uint32 7, float 1.0, 0.5, 100 ...
+      cell size / height, agent height / climb / radius, max slope etc.
+
+after that .navtile carries the built tile, .navgeom the source triangles
+the tile was built from (much bigger).
+
+todo: body layout after the settings block (writer +0x50b940). build
+cache only, nothing in the game reads it.

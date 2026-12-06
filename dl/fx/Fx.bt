@@ -1,0 +1,27 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Fx.bt
+//   Authors: batuhan
+//   Purpose: Dying Light Fx part (EResType 0x50)
+//  Category: Game
+//
+// name\0 kind script\0 ... and one extra \0 at the end. see Fx.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef enum <ubyte> {
+    FX_Emiter = 0, FX_Standard = 1, FX_Particle = 2, FX_Trace = 3,
+    FX_Sequence = 6, FX_Sound = 8, FX_Light = 9, FX_BlurTrail = 10, FX_CameraShake = 11
+} EFxDefType;
+
+typedef struct {
+    string name;
+    EFxDefType kind;
+    string script;
+} FxDef <read=Str("%s (%s)", name, EnumToString(kind))>;
+
+while (!FEof() && ReadUByte(FTell()) != 0)
+    FxDef fx;
+if (!FEof())
+    ubyte terminator;      // empty name = end of list

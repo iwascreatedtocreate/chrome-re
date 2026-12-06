@@ -1,0 +1,77 @@
+.navmesh - ai navigation mesh ("NAVM")
+======================================
+
+template: Navmesh.bt
+
+tiled nav mesh of a level (also the *_minimap.navmesh files). writer /
+reader in engine_x64_rwdi.dll (+0x5314a0 / +0x5317bd, tile +0x531ed0).
+layout looks a lot like a recast/detour tiled mesh but it's techland's
+own serialization.
+
+checked on all 97 files: header, every tile and the tile hash buckets
+parse to the exact end.
+
+little endian.
+
+
+1. header (48 bytes)
+--------------------
+
+  00  char[4]   magic        "NAVM"
+  04  uint32    version      0x1C
+  08  float[3]  origin       (-1000, -1000, -1000) in the Template level
+  14  float     tileWidth    100
+  18  float     tileDepth    100
+  1C  uint32    hashMask     bucket count - 1 (0, 1, 7, 15, 31, 63, 127, 255)
+  20  uint32    a            0
+  24  uint32    b            3..10, grows with level size (tile bits?)
+  28  uint32    c            16
+  2C  uint32    tileCount
+
+
+2. tiles (tileCount times)
+--------------------------
+
+  uint32[3]  tileKey      (layer, x, z) style, (0, 8, 8) (0, 9, 8) ...
+  uint32     polyCount    == count of array 0 below
+  float      agentRadius  0.25
+  float      agentHeight  1.8
+  float      agentClimb   0.4
+  float[3]   boundsMin
+  float[3]   boundsMax
+  float[3]   extentMin    -4, -4, -4
+  float[3]   extentMax    4, 4, 4
+
+then ten arrays, each one is  uint32 count + count * elementSize:
+
+  #  size  notes
+  0  10    polys: 5 x uint16, the writer clears bit 15 of the 4th word
+  1   2    uint16
+  2   2    uint16 (quantized vertex data, values look like packed coords)
+  3   2    2 bytes, each one bit rotated (rol 3) on write, rotate back
+           with ror 3
+  4   4    uint16 pairs
+  5   2    uint16 (0xFFFF = none)
+  6   8    4 x uint16
+  7   2    uint16
+  8   1    bytes (small indices)
+  9  26    26 byte records (0 in most tiles)
+
+  uint8  hasExtra
+  if hasExtra:
+    uint32 n1, uint16[n1]
+    uint32 n2, 24 bytes each [n2]
+
+todo: names for arrays 1-9. sizes and order come from the writer and hold
+for every tile of every file, the meaning of each array isn't pinned down.
+
+
+3. tile hash
+------------
+
+after the last tile, (hashMask + 1) buckets:
+
+  uint32  count
+  uint32  tileIndex[count]     the tiles that hash into this bucket
+
+the counts add up to tileCount.

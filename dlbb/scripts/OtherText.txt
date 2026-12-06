@@ -1,0 +1,91 @@
+other text formats
+==================
+
+no templates.
+
+
+xml based
+---------
+
+  .xml          plain xml (4462 in the paks: levels, ui, sound, gui
+                layouts ...)
+  .xui          XuiCanvas xml (<XuiCanvas version="000c">), the xbox ui
+                layout format, 370 in the paks + menus in DevTools
+  .fdp          FMOD Designer project xml (<project><name>...</name>
+                <guid>...), the sound banks' source
+  .gameconfig   xbox live submission (XLAST) xml, utf-16
+  .dmt          material description, xml-ish without an <?xml?> line:
+                <MaterialData><TemplateData><template>standard</template>
+                <dif_0_tex>"x.dds"</dif_0_tex> ...
+  .bck          cached copies of .dmt in DW/out/cache/dmt, same thing
+  .pxsl         quest definitions (see below), starts with a <<<?xml?>>>
+                line but isn't xml
+
+
+quest dsl: .pxsl .edf .template
+-------------------------------
+
+DevTools quests (DW/Data/Quests, workshop data/quests), compiled by
+QuestCompilerConsole. line based:
+
+  <<<?xml version="1.0"?>>>
+  QuestsDefinitions -level=example
+  quest ExampleQuest -final=true
+  -- a comment
+  ,BLOCK _ -obj=&ExampleQuest_Kill&
+  Phase -type=<<disable enable time freeze>> -name=<(,name)>
+
+  quest NAME -opt=value     starts a quest
+  -key=value                options, <<...>> quotes a value with spaces
+  ,NAME args                a block / macro call
+  &id&                      reference to another quest object
+  <(,arg)>                  macro argument (in .edf macro files)
+  -- ...                    comment
+
+  .edf      macro definitions (",name args = body")
+  .template quest templates with %s placeholders the editor fills in
+
+
+.mis - mission / object export
+------------------------------
+
+text dump of objects, written next to exports (*.exp.mis, DevTools
+DW/Data): a class header then key = value lines
+
+  FireEmitterDI{FireEmitterDI}
+  world_position = <62, 14, -166>
+  world_dir = <0, 10, 0>
+  local_scale = <1, 1, 10>
+  guid    =    056CEB0D5A6A256D
+
+  vectors are <x, y, z>, guid is the 64 bit persistent id (level chunk
+  0x007D).
+
+
+.chr_pre - character face preset
+--------------------------------
+
+  Face_Head_Size:0.0
+  Face_Head_TopHeight:-0.32
+  name:value per line, floats.
+
+
+ini style
+---------
+
+  .ini .cfg    [section] + key=value, ; or # comments
+  games.ini, techniques.ini, EasyAntiCheat localization .cfg
+
+
+plain / misc
+------------
+
+  .txt .md .log .version   text
+  .json                    json (workshop mod configs)
+  .ho                      empty (0 bytes) "hidden objects" list in
+                           every exported level
+  .file                    placeholder.file in Data3.pak, empty
+  .dds_obj_log_err .msh_obj_log_err
+                           resource compiler error logs
+  .bat .cmd .ps1 .py .pl .vim .xq .xslt .yml .hlsl
+                           tools / shader source, standard languages

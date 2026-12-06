@@ -1,0 +1,90 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Collision.bt
+//   Authors: batuhan
+//   Purpose: Dying Light mesh collision blobs ("Pckd" / "MtgH")
+//  Category: Game
+//
+// run on a typeId 16 block cut out of a Mesh part. see Collision.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    float  boundsMin[4];
+    float  boundsMax[4];
+    uint32 nodesOffset;
+    uint32 trianglesOffset;
+    uint32 verticesOffset;
+    uint32 nodeCount;
+    uint32 triangleCount;
+    uint32 vertexCount;
+    uint32 triExtraOffset;
+    uint32 partId;
+} CollPart;
+
+typedef struct {
+    uint16 header;               // bit 15 = leaf
+    ubyte  payload[6];           // leaf: pad + uint32 triangle, else quantized bounds
+} BvhNode;
+
+typedef struct {
+    uint16 v[3];
+    uint16 material;
+} CollTriangle;
+
+typedef struct (int64 body) {
+    local int64 b = body;
+    CollPart part;
+    local int64 back = FTell();
+    FSeek(b + part.nodesOffset);     BvhNode nodes[part.nodeCount];
+    FSeek(b + part.trianglesOffset); CollTriangle triangles[part.triangleCount];
+    FSeek(b + part.verticesOffset);  float vertices[part.vertexCount * 3];
+    if (part.triExtraOffset) {
+        FSeek(b + part.triExtraOffset); float triExtra[part.triangleCount * 6];
+    }
+    FSeek(back);
+} CollPartFull;
+
+typedef struct {
+    uint32 n;
+    float  boundsMin[3];
+    float  boundsMax[3];
+    uint32 samples[n * n];       // height = (s & 0xffff)/1024 - 64, byte2 0xff solid
+} HeightTile;
+
+char magic[4];
+if (magic == "dkcP") {
+    uint32 version;              // 6
+    uint32 bodySize;
+    uint32 reserved;
+    local int64 body = FTell();
+    uint32 reserved0;
+    uint32 reserved1;
+    uint32 primitivesOffset;
+    uint32 partsOffset;
+    uint32 hullsOffset;
+    uint32 primitiveCount;       // 0 in shipped data
+    uint32 partCount;
+    uint32 hullCount;
+    uint32 bodySizeA;
+    uint32 bodySizeB;
+    uint32 reserved2;
+    uint32 extra;
+    local int i;
+    for (i = 0; i < partCount; i++) {
+        FSeek(body + partsOffset + i * 0x40);
+        CollPartFull parts(body);
+    }
+    if (hullCount) {
+        FSeek(body + hullsOffset);
+        struct { uint32 a[3]; uint16 b; uint16 c; uint32 d[12]; } hulls[hullCount];
+    }
+} else if (magic == "HgtM") {
+    uint32 version;              // 1
+    uint32 blobSize;
+    float  position[3];
+    uint32 tileCount;
+    HeightTile tiles[tileCount] <optimize=false>;
+    if (!FEof()) uint32 padding;
+}

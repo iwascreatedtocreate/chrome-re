@@ -1,0 +1,50 @@
+.radargeom - minimap / radar geometry
+=====================================
+
+template: Radargeom.bt
+
+<level>.radargeom, loaded by gamedll_x64_rwdi.dll (reader +0x552fd0,
+the editor's NaviMeshGenerator plugin writes it). geometry the radar /
+minimap draws: a mesh plus grouped index lists.
+
+checked on all 35 files, every one parses to the exact end.
+
+watch out: bad blood's packs (bb_lobby, bb_lobby_squads, practice, also
+in DL1's DevTools workshop/Main copies) use uint32 indices, dying light
+uses uint16. nothing in the file says which, you go by the game (or try
+both, only one ends exactly at the file end). the "idx" type below is
+uint16 for DL1, uint32 for bad blood.
+
+little endian. "array of T" = uint32 count + T[count].
+
+  float     cellSize        18.0
+  int32     gridX           grid size / origin, in cells
+  int32     gridZ
+  int32     originX         (-9, -19 / 0, -1 ...)
+  int32     originZ
+
+  array of float3   vertices
+  array of idx      indices          triangle list into vertices
+
+  uint32    groupCount
+  groupCount x {
+    uint32  a
+    uint32  b
+    uint32  c
+    float3  point
+    array of uint32   items
+  }
+
+  array of float3   points
+  array of uint64   values           same count as points in the shipped
+                                     files
+  array of idx      indices2
+
+  uint32    cellCount
+  cellCount x {
+    float3  position
+    array of uint32   items
+  }
+
+todo: what a / b / c and the uint64 values mean. the reader just copies
+them into the radar data, there's no name next to them.

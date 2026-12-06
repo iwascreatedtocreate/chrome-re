@@ -1,0 +1,54 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Texture.bt
+//   Authors: batuhan
+//   Purpose: Dying Light Texture header (EResType 0x20), 151 bytes
+//  Category: Game
+// File Mask: *.tex;*_tex
+//
+// run on a single Texture part cut out of the pack. see Texture.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef enum <uint32> {
+    R8G8B8 = 0x00, B8G8R8, A8R8G8B8, X8R8G8B8, B8G8R8X8, B8G8R8A8, A8B8G8R8, X8B8G8R8,
+    R5G6B5, X1R5G5B5, A1R5G5B5, A4R4G4B4, X4R4G4B4, A8, L8, A8L8, A4L4,
+    DXT1 = 0x11, DXT3, DXT5, V8U8, L6V5U5, X8L8V8U8, Q8W8V8U8, CxV8U8, L16,
+    G16R16, A16B16G16R16, R16F, G16R16F, A16B16G16R16F, R32F, G32R32F, A32B32G32R32F,
+    D16 = 0x22, D24S8, D24X8, D32, DF16, DF24, D24FS8,
+    XENON_HDR_16FF = 0x29, XENON_HDR_16F, XENON_HDR_16, XENON_HDR_8,
+    DXT3A = 0x2D, DXT5A, DXN, CTX1, DXT3A_1111, XENON_HDR_10, XENON_HDR_11,
+    A2R10G10B10 = 0x34, R11G11B10, A8R8G8B8_GAMMA, A8R8G8B8_GAMMA_AS16,
+    A2R10G10B10_GAMMA, A2R10G10B10_GAMMA_AS16, B32G32R32F, R11G11B10F,
+    R32G32B32A32_UINT = 0x3C, R32G32B32A32_SINT, R16G16B16A16_UINT, R16G16B16A16_SNORM,
+    R16G16B16A16_SINT, R32G32_UINT, R32G32_SINT, R10G10B10A2_UNORM, R10G10B10A2_UINT,
+    R8G8B8A8_UINT, R8G8B8A8_SNORM, R8G8B8A8_SINT, R16G16_UINT, R16G16_SNORM, R16G16_SINT,
+    R32_UINT, R32_SINT, R8G8_UNORM, R8G8_UINT, R8G8_SNORM, R8G8_SINT, R16_UNORM, R16_UINT,
+    R16_SNORM, R16_SINT, R8_UNORM, R8_UINT, R8_SNORM, R8_SINT, BC5_SNORM,
+    R32_FLOAT_X8X24_TYPELESS, X32_TYPELESS_G8X24_UINT, X24_TYPELESS_G8_UINT, D32FS8,
+    BC6H_UF16, BC6H_SF16, BC7_UNORM, D16S8
+} ETextureFormat;
+
+typedef struct {
+    uint32 offset;        // into TextureBitmapData
+    uint32 size;
+} MipInfo <read=Str("off %u  size %u", offset, size)>;
+
+struct {
+    uint16 width;
+    uint16 height;
+    uint16 depth;                 // 1
+    uint16 faces;                 // 1 or 6 (cube)
+    uint16 mipCount;
+    uint16 reserved0;             // 0
+    ETextureFormat format;
+    uint32 reserved1;             // 0
+    uint16 reserved2;             // 0
+    ubyte  isBlockCompressed : 1; // 1 for dxt formats
+    ubyte  firstResidentMip  : 7; // first mip copied into TextureMipBitmapData
+    MipInfo mips[16];             // note: unaligned, starts at 0x17
+} TextureHeader <bgcolor=0xC0E0FF>;
+
+if (!FEof())
+    ubyte padding[FileSize() - FTell()];   // only static_load has this (1 byte)

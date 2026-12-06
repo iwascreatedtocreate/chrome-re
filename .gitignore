@@ -1,0 +1,18 @@
+# extracted game data / scratch output, never commit these
+*.rpack
+*.pak
+*.dds
+*.msh
+*.anm2
+out/
+dump/
+extracted/
+
+# editor / os junk
+*.bak
+*.swp
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

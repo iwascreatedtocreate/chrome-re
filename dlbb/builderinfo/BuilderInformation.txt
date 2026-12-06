@@ -1,0 +1,25 @@
+BuilderInformation (EResType 0xFF)
+==================================
+
+template: BuilderInformation.bt
+
+section v1, align 16, never compressed (info byte 3 = 0x00). one part.
+names are the builder names of the types: "_MESH_", "_TEXTURE_",
+"_MATERIAL_", "_ANIMATION_SCR_", ... (see ../rpack/RP6L_container.txt).
+
+plain ascii from ResPackCompiler, one line per resource of that type that
+went into the pack:
+
+  line := '+' name [ '&' flags ] '\n'
+
+  "+dummy_texture\n+ground_asphalt_a_clr\n..."
+  "+ammo_box_crate&0008\n"        (in "_MATERIAL_")
+
+flags = 4 hex digits, only in "_MATERIAL_" (0000 / 0008 seen).
+
+no count, no terminator. part size = text length, every line incl. the last
+ends with '\n'.
+
+"_MATERIAL_" lists the materials the pack's meshes use. the materials
+themselves aren't in dl1 / dlbb rpacks at all, no 0x30-0x33 section exists
+in any shipped pack.

@@ -1,0 +1,102 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Animation_ANM2.bt
+//   Authors: batuhan
+//   Purpose: Dying Light Animation part (EResType 0x40, "ANM2")
+//  Category: Game
+// File Mask: *.anm2
+//  ID Bytes: 41 4E 4D 32
+//
+// maps header, metadata, hashes, chunk/block tables and the raw blocks.
+// note: the bit streams inside a block can't be decoded in a template,
+// codec is in the txt.
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    float offset[8];
+    float scale[8];          // value = q * scale + offset
+} QuantGroup;
+
+typedef struct {
+    ubyte rotX : 1; ubyte rotY : 1; ubyte rotZ : 1;
+    ubyte posX : 1; ubyte posY : 1; ubyte posZ : 1;
+    ubyte scaleXYZ : 1;      // 1 = constant (all 3)
+    ubyte layout1Marker : 1; // set in layout 1 files, unused
+} BoneMask <read=Str("%02Xh", (ubyte)this)>;
+
+int Align(int v, int a) { return (v + a - 1) & ~(a - 1); }
+
+typedef struct (int bones) {
+    local int64 M = FTell();
+    uint16 constCount;
+    uint16 animCount;
+    uint16 channelCount;     // 9 * bones
+    uint16 quantSize;        // 64 * ceil(animCount / 8)
+    uint16 mode;             // 0
+    local int64 Q = (M + 0x19) & ~15;
+    FSeek(Q);
+    QuantGroup quant[(animCount + 7) / 8];
+    FSeek(Align(Q + quantSize, 16));
+    if (constCount) float constValues[constCount];
+    FSeek(Align(FTell(), 4));
+    BoneMask boneMask[bones];
+} Metadata;
+
+typedef struct (int64 chunk, int blockCount) {
+    uint16 blockOffset[blockCount + 1];   // in 16 byte units from chunk start
+    local int k;
+    for (k = 0; k < blockCount; k++) {
+        FSeek(chunk + blockOffset[k] * 16);
+        struct { ubyte data[(blockOffset[k + 1] - blockOffset[k]) * 16]; } block;
+    }
+} Chunk;
+
+int CeilDiv15(int x) { return (x + 14) / 15; }
+
+char   magic[4];             // "ANM2"
+uint16 version;              // 42
+uint16 layout;               // 0 or 1
+
+local int i, nb;
+if (layout == 0) {
+    uint16 fps;
+    uint16 frameCount;
+    uint16 frameCount2;
+    uint16 boneCount;
+    uint16 metadataSize;
+    uint16 value12;          // 41
+    uint16 chunkCount;
+    uint16 headerSize;
+    uint32 fileSize;
+    uint32 reserved;
+    Metadata meta(boneCount);
+    FSeek(0x20 + metadataSize);
+    uint32 boneHashes[boneCount] <format=hex>;
+    if (chunkCount) uint16 chunkEndFrame[chunkCount];
+    local int64 payload = Align(headerSize, 2048);
+    for (i = 0; i < chunkCount; i++) {
+        nb = CeilDiv15(chunkEndFrame[i]) - (i ? CeilDiv15(chunkEndFrame[i - 1]) : 0);
+        if (i == chunkCount - 1 && chunkEndFrame[i] % 15 == 0) nb++;
+        FSeek(payload + i * 0x10000);
+        Chunk chunk(payload + i * 0x10000, nb);
+    }
+} else {
+    uint16 frameCount;
+    uint16 boneCount;
+    uint16 chunkCount;
+    uint16 payloadOffset;
+    uint32 fileSize;
+    uint16 value14;          // 1
+    ubyte  reserved[10];
+    uint32 boneHashes[boneCount] <format=hex>;
+    uint16 chunkFrames[chunkCount];
+    for (i = 0; i < chunkCount; i++) {
+        nb = CeilDiv15(chunkFrames[i]) + 1;     // block 0 = metadata
+        FSeek(payloadOffset + i * 0x10000);
+        Chunk chunk(payloadOffset + i * 0x10000, nb);
+        FSeek(payloadOffset + i * 0x10000 + chunk.blockOffset[0] * 16);
+        Metadata chunkMeta(boneCount);
+    }
+}

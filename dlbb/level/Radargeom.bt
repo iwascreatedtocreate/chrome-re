@@ -1,0 +1,57 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Radargeom.bt
+//   Authors: batuhan
+//   Purpose: Dying Light radar / minimap geometry (.radargeom)
+//  Category: Game
+// File Mask: *.radargeom
+//
+// note: dl1 uses uint16 indices, bad blood uint32. set BIG_INDICES.
+// see Radargeom.txt
+//------------------------------------------------
+LittleEndian();
+
+local int BIG_INDICES = 0;     // 1 for bad blood files
+
+typedef struct {
+    uint32 count;
+    if (count) {
+        if (BIG_INDICES) uint32 idx[count];
+        else             uint16 idx[count];
+    }
+} IdxArray;
+
+typedef struct {
+    uint32 count;
+    if (count) uint32 items[count];
+} U32Array;
+
+float  cellSize;
+int32  gridX;
+int32  gridZ;
+int32  originX;
+int32  originZ;
+
+uint32 vertexCount;
+if (vertexCount) float vertices[vertexCount * 3];
+IdxArray indices;
+
+uint32 groupCount;
+if (groupCount) struct {
+    uint32 a, b, c;
+    float  point[3];
+    U32Array items;
+} groups[groupCount] <optimize=false>;
+
+uint32 pointCount;
+if (pointCount) float points[pointCount * 3];
+uint32 valueCount;
+if (valueCount) uint64 values[valueCount] <format=hex>;
+IdxArray indices2;
+
+uint32 cellCount;
+if (cellCount) struct {
+    float position[3];
+    U32Array items;
+} cells[cellCount] <optimize=false>;

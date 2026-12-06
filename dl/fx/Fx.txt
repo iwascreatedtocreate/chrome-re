@@ -1,0 +1,43 @@
+fx (EResType 0x50)
+==================
+
+template: Fx.bt
+
+section v2. exactly one per pack, named "FX". it's every particle / effect
+definition script the pack uses glued together. checked on all 59 Fx
+resources of dl1 + dlbb, parser ends exactly at the end every time.
+
+  repeat:
+      char   name[]     NUL terminated, no extension
+      uint8  kind       EFxDefType, below
+      char   script[]   NUL terminated script text ("\n" line ends)
+  char   terminator     0x00 (empty name = end)
+
+  kind  script starts with   count over all packs
+  0     EmiterDef()  (sic)   121658
+  1     StandardDef()           869
+  2     ParticleDef()        121577
+  3     TraceDef()             1850
+  6     SequenceDef()         46986
+  8     SoundDef()             2495  (48 start with "/*SoundDef")
+  9     LightDef()             7064
+  10    BlurTrailDef()          208
+  11    CameraShakeDef()        137
+  4, 5, 7 never show up in dl1 / dlbb
+
+script is the engine's .fx text syntax:
+
+  "amortyzer_car_smoke02_emiter" 00  00
+  EmiterDef()
+  {
+  Meter()
+  Space("world")
+  GenType("one_time")
+  ...
+  }
+  00
+
+  "amortyzer_car_smoke02_particle" 00  02
+  ParticleDef()
+  { ... Material("dust_born_64.mat", "dust_born_64.mat") ... }
+  00

@@ -1,0 +1,27 @@
+*_texts_*.bin / icons_*.bin - localized string tables
+=====================================================
+
+template: LocalizedTexts_bin.bt
+
+  data/maps/<level>_texts_all.bin, common_texts_all.bin,
+  common_texts_pc.bin / _ps4 / _xbo, common_texts_all_DLC<n>.bin
+                 one per language (Data<Lang>.pak, DW_DLC*/Data<Lang>/...)
+  data/panel/icons_*.bin
+                 button / key glyph tables (icons_keyboardandmouse,
+                 icons_ds4, icons_xbo, icons_x360, icons_common). same
+                 format, the text is a private use codepoint the ui font
+                 draws as the icon ("[R3]" -> U+E074)
+
+checked on all 815 files (765 text tables, 50 icon tables), every one
+parses to the exact end.
+
+little endian.
+
+  uint32  version   1
+  uint32  count
+  count x {
+    uint16  keyLength
+    char    key[keyLength]        ascii id, "Player_FinalAssignment_01DLG01"
+    uint16  textLength            in utf-16 code units, not bytes
+    wchar   text[textLength]      utf-16le, no terminator
+  }

@@ -1,0 +1,55 @@
+.mp - compiled material / shader database ("ABDM")
+===================================================
+
+template: MaterialDB_mp.bt
+
+DW/Data/optimized_dx11.mp (shipped game, dl1 + bad blood),
+DevTools/DW/Data/global_dx11.mp and per workshop project
+assets_pc/local_dx11*.mp. this is where the materials actually live (the
+rpacks only list material names, see ../builderinfo). loaded by
+engine_x64_rwdi.dll around +0x808d00 / +0x82be00.
+
+four flavours:
+
+  *_dx11.mp            "ABDM" version 16 (14 in the old workshop
+                       templates): the database
+  *_dx11_debug.mp      "ABDM" version 1, one table "debug" (shader debug
+                       info, looked up by shader GUID + key)
+  *_dx11_refs.mp       "ABDM" version 1, one table "references"
+  *_dx11_refs_debug.mp plain text dump of the references, one per line:
+                       "0156620E MatInstance 0000 -> 1CA129B6
+                       StrTextureName 0000"
+
+little endian.
+
+
+1. header + table directory
+---------------------------
+
+  00  char[4]  magic       "ABDM"
+  04  uint32   version     16 / 14 / 1
+  08  uint32   slotCount   16 (fixed size directory)
+  0C  uint32   flag        0, 1 in the _debug files
+  10  Table    tables[slotCount]     48 bytes each, unused ones all zero
+
+  Table
+    char    name[32]    "input_attributes", "shaders_t", "hl_shaders",
+                        "pass_states", "blend_states", "strings",
+                        "materials", "expressions", "exp_fixups",
+                        "templates_0000" / "_0001" / "_0005" / "_0008" /
+                        "_0201" / "_0205" / "_0408", "debug", "references"
+    uint32  count       records in the table
+    uint32  count2      == count everywhere
+    uint32  offset      absolute
+    uint32  zero
+
+the templates_XXXX suffix is a 4 digit hex shader feature mask.
+
+tables are not fixed record arrays (size / count isn't a whole number for
+most of them). the ones that are: materials 16 bytes, pass_states 24/32,
+templates_* 144/208 in the small files. the version 14 input_attributes
+table starts with an index of { uint32 hash, uint32 offset, uint32 count,
+uint32 size } entries.
+
+todo: record layouts of every table. the directory is solid, the
+contents are a whole material system on their own and not decoded yet.

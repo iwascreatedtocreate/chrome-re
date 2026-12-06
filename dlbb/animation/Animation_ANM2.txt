@@ -1,0 +1,180 @@
+animations (EResType 0x40), "ANM2"
+==================================
+
+template: Animation_ANM2.bt. it maps header, metadata and tables. the bit
+streams inside the blocks need actual code, sec. 5 has the full codec.
+
+one file = one part = one .anm2. section v2.
+
+layout and codec come from the engine (dev tools engine_x64_rwdi.dll:
+AnimCore::Anm2::Header_Version0/1, endian swap +0xe2ca0 / +0xe35b0, frame
+cursor +0xe3490, pose decoder +0xd6870, block decoder +0xd7b30, bit
+unpackers +0xd6550 / +0xd6700). checked on all 25769 animations of dl1 +
+dlbb: every block gets eaten to the exact byte, const/animated channel
+counts match, rotation |xyz| <= 1, scale is 1.0 and the last row of each
+block == first row of the next one.
+
+file has to be 16 byte aligned in memory (engine checks). little endian.
+
+
+1. header start
+---------------
+
+  00  char[4]  magic     "ANM2"
+  04  uint16   version   42 (0x2A). byte swapped = big endian file
+  06  uint16   layout    0 = Header_Version0, 1 = Header_Version1
+                         (919 files layout 0, 24850 layout 1)
+
+
+2. layout 0
+-----------
+
+  08  uint16  fps            30
+  0A  uint16  frameCount     last frame index + 1
+  0C  uint16  frameCount2    == frameCount everywhere
+  0E  uint16  boneCount
+  10  uint16  metadataSize   size of the Metadata block at 0x20
+  12  uint16  value12        41 in all 919 files
+  14  uint16  chunkCount     64 KB payload chunks
+  16  uint16  headerSize     bytes before the payload, unaligned
+  18  uint32  fileSize
+  1C  uint32  reserved       0
+  20  Metadata               metadataSize bytes, sec. 4
+  20+metadataSize     uint32 boneHashes[boneCount]
+  ..                  uint16 chunkEndFrame[chunkCount]  last frame of
+                      chunk i, cumulative
+  ..                  free bytes up to headerSize (zero or leftover text,
+                      sometimes a dev comment, ignore)
+  align2048(headerSize)  payload, chunk i at payload + i*0x10000
+
+engine checks: fileSize >= align2048(headerSize), layout == 0,
+constCount + animCount == 9*boneCount.
+
+blocks in chunk i (cl(x) = ceil(x/15)):
+  blockCount_i = cl(end_i) - (i > 0 ? cl(end_{i-1}) : 0)
+                 + (i == last && end_i % 15 == 0 ? 1 : 0)
+
+chunk = uint16 blockOffset[blockCount+1] (16 byte units from chunk start),
+then the blocks. block k = chunk + 16*blockOffset[k] .. 16*blockOffset[k+1].
+last offset of the last chunk lands exactly on fileSize. layout 0 blocks
+are all DataBlocks (sec. 5). six layout 0 files have chunkCount 0 and no
+payload (4096 bytes, pose only).
+
+frame f = global block f / 15, row f % 15 (blocks numbered across chunks).
+
+
+3. layout 1
+-----------
+
+  08  uint16     frameCount     == sum(chunkFrames) + 1
+  0A  uint16     boneCount
+  0C  uint16     chunkCount
+  0E  uint16     payloadOffset  file offset of chunk 0, no 2 KB alignment
+  10  uint32     fileSize
+  14  uint16     value14        1 everywhere
+  16  uint8[10]  reserved       0
+  20  uint32     boneHashes[boneCount]
+  ..  uint16     chunkFrames[chunkCount]   frames (intervals) per chunk
+  ..  padding up to payloadOffset
+  payloadOffset + i*0x10000: chunk i
+
+chunk i: blockCount = ceil(chunkFrames[i]/15) + 1
+  uint16 blockOffset[blockCount+1] (16 byte units)
+  block 0  = Metadata for this chunk   <- one per chunk in layout 1
+  block 1.. = DataBlocks
+frame f: subtract chunkFrames until it fits in chunk i, then
+  block = f_in_chunk / 15 + 1, row = f_in_chunk % 15.
+last chunk ends exactly at fileSize.
+
+no fps in layout 1, it comes from the AnimationScr record.
+
+
+4. Metadata
+-----------
+
+  00  uint16  constCount     constant channels
+  02  uint16  animCount      animated channels
+  04  uint16  channelCount   == constCount + animCount == 9 * boneCount
+  06  uint16  quantSize      == 64 * ceil(animCount/8)
+  08  uint16  mode           0 everywhere (decoder only takes the normal
+                             path when it's 0)
+  0A  ...     zero up to the quant table
+
+  Q = align16(M + 9)   (M + 0x10 when M is 16 aligned)
+      QuantGroup quant[ceil(animCount/8)]   64 bytes each
+  C = align16(Q + quantSize)
+      float constValues[constCount]
+  B = align4(C + 4*constCount)
+      uint8 boneChannelMask[boneCount]
+  then zero padding to the next 16 byte boundary (layout 0: up to
+  boneHashes, layout 1: up to block 1)
+
+QuantGroup (64 bytes), dequant for 8 animated channels:
+  float offset[8]
+  float scale[8]
+  value = q * scale[i] + offset[i]    (q = signed 16 bit, sec. 5)
+
+boneChannelMask, one byte per bone, bit set = channel is CONSTANT:
+  bits 0,1,2  rotation x y z
+  bits 3,4,5  translation x y z
+  bit 6       scale x y z (all three)
+  bit 7       set on every bone in layout 1, clear in layout 0. decoder
+              never looks at it
+constCount = sum over bones of popcount(bits 0-5) + 3*bit6.
+
+channel order: bone by bone, inside a bone rx ry rz tx ty tz sx sy sz.
+constant channels take the next constValues[] entry, animated ones the
+next animated index (0..animCount-1), same order.
+
+
+5. DataBlock - 16 rows (frames 0..15 of the block), all animated channels
+-------------------------------------------------------------------------
+
+ceil(animCount/8) Groups back to back. a group = 8 animated channels (last
+group padded with dummy lanes) as 8 parallel 16 bit "lanes":
+
+  group = array of 16 byte rows, row j = 8 x uint16, one word per lane
+  (word j of lane L at byte 16*j + 2*L).
+  each lane is a bit stream read MSB first: bit p = bit (15 - p%16) of
+  word p/16.
+
+group header = first word of every lane:
+  width[k]   = lane[k] >> 12          k = 0..7
+  width[8+k] = (lane[k] >> 8) & 0xF   k = 0..7
+  15 means 16, 0 means the row is all zero.
+bits 0..7 of that first word are already data: data starts at bit 8 of
+every lane.
+
+for row r = 0..15 read width[r] bits from each lane as signed two's
+complement -> d[r][lane].
+group size = align16(8 + sum(width)) bits per lane, x 8 lanes x 2 bytes.
+
+reconstruction (2nd order prediction, int16 math):
+  v[0] = d[0]
+  v[1] = d[1] + v[0]
+  v[r] = d[r] + sat16(2*v[r-1] - v[r-2])     r >= 2
+  (sat16 = clamp to -32768..32767, the add itself wraps like int16)
+
+channel value = v[r][lane] * quant[group].scale[lane] + quant[group].offset[lane]
+
+row 15 of a block is the same frame as row 0 of the next (one frame
+overlap). the engine only decodes rows up to the frame it needs and lerps
+between row r and r+1 with the fractional time.
+
+
+6. pose
+-------
+
+  rotation:    quat (x, y, z, w), w = sqrt(max(0, 1 - x*x - y*y - z*z))
+  translation: (tx, ty, tz)
+  scale:       (sx, sy, sz), constant 1.0 in every shipped anim
+  local to the parent bone.
+
+bones are matched by boneHashes[i], a 32 bit hash of the bone name, against
+the skeleton's own hash list.
+
+todo: the hash function. tried plain crc32, crc32 seeded with the fnv
+offset (the engine's string hash at +0x6958d0), fnv-1/1a and the usual
+variants (lower/upper case, trailing NUL), none of them reproduce the
+values from the mesh bone names. for retargeting, match hashes between
+files that share a skeleton, or go by bone order.

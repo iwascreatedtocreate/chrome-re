@@ -1,0 +1,154 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Msh_source.bt
+//   Authors: batuhan
+//   Purpose: Dying Light source mesh (.msh), chunk tree
+//  Category: Game
+// File Mask: *.msh
+//  ID Bytes: 4D 53 48 00
+//
+// every chunk is {id, version, totalSize, dataSize} + data + children.
+// see Msh_source.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef char Name64[64] <read=this>;   // junk after the NUL, ignore it
+
+local uint32 gVertexCount, gIndexCount, gPartCount, gMorphCount;
+
+typedef struct {
+    uint32 format;
+    float  params[4];
+    uint32 stride;
+    uint32 normalFormat;   float normalScale;  uint32 normalStride;
+    uint32 tangentFormat;  float tangentScale; uint32 tangentStride;
+    uint32 uvFormat;       float uvScale;      uint32 uvStride;
+} StreamEncoding;
+
+typedef struct {
+    uint16 material;
+    uint32 firstIndex;
+    uint32 indexCount;
+    uint16 boneCount;
+    if (boneCount) uint16 bones[boneCount];
+} Part <read=Str("mat %u  idx %u+%u", material, firstIndex, indexCount)>;
+
+typedef struct {
+    uint16 material;
+    uint16 firstIndex;
+    uint16 indexCount;
+    uint16 boneCount;
+    if (boneCount) uint16 bones[boneCount];
+} PartOld;
+
+typedef struct {
+    Name64 name;
+    float  positions[gVertexCount * 3];
+} MorphTarget <read=name>;
+
+struct Chunk;
+
+string ReadChunk(struct Chunk &c) { return Str("%Xh", c.id); }
+
+struct Chunk {
+    uint32 id <format=hex>;
+    uint32 version;
+    uint32 totalSize;
+    uint32 dataSize;
+    local int64 dataStart = FTell();
+    local int64 end = startof(id) + totalSize;
+    local int i;
+
+    switch (id) {
+    case 0x48534D:    // "MSH\0"
+        uint32 nodeCount;
+        uint32 materialCount;
+        uint32 surfaceNameCount;
+        break;
+    case 0x500:
+    case 0x700:
+        Name64 names[dataSize / 64];
+        break;
+    case 0x1:
+        uint32 type;
+        Name64 name;
+        uint16 parent;
+        uint16 childCount;
+        uint32 surfaceCount;
+        float  localMatrix[16];
+        float  matrix2[16];
+        float  boundsCenter[3];
+        float  boundsExtent[3];
+        uint32 reserved[3];
+        break;
+    case 0x2:            // matrices transposed
+    case 0x3:
+        uint32 type;     // 1 mesh, 4 helper
+        Name64 name;
+        uint16 parent;   // 0xffff = root
+        uint16 childCount;
+        uint32 surfaceCount;
+        float  localMatrix[12];
+        float  matrix2[12];
+        float  boundsCenter[3];
+        float  boundsExtent[3];
+        uint32 reserved[3];
+        break;
+    case 0x100:
+        uint32 vertexCount;
+        uint32 indexCount;
+        uint32 partCount;
+        uint32 morphTargetCount;
+        gVertexCount = vertexCount; gIndexCount = indexCount;
+        gPartCount = partCount;     gMorphCount = morphTargetCount;
+        break;
+    case 0x160:
+        StreamEncoding enc;
+        break;
+    case 0x101: case 0x171: case 0x102: case 0x181:
+    case 0x103: case 0x191: case 0x195: case 0x196:
+        float xyz[dataSize / 4];
+        break;
+    case 0x104:
+        MorphTarget targets[gMorphCount] <optimize=false>;
+        break;
+    case 0x110: case 0x111: case 0x112: case 0x113:
+        uint32 colors[dataSize / 4] <format=hex>;
+        break;
+    case 0x120: case 0x121: case 0x122: case 0x123:
+        float uv[dataSize / 4];
+        break;
+    case 0x130:
+        struct { ubyte bone[4]; uint16 weight[4]; } skin[dataSize / 12];
+        break;
+    case 0x131:
+        ubyte influences;
+        ubyte packedWeights[dataSize - 1];   // see txt 5.3
+        break;
+    case 0x140:
+        uint16 indices[dataSize / 2];
+        break;
+    case 0x150:
+        PartOld parts[gPartCount] <optimize=false>;
+        break;
+    case 0x151:
+        Part parts[gPartCount] <optimize=false>;
+        break;
+    case 0x800:
+        float scale;
+        break;
+    case 0x801:
+        float scale[3];
+        break;
+    default:             // 0x601-0x603 = Pckd blob, use Collision.bt on it
+        if (dataSize) ubyte data[dataSize];
+    }
+
+    FSeek(dataStart + dataSize);
+    while (FTell() < end)
+        struct Chunk child <read=ReadChunk, optimize=false>;
+    FSeek(end);
+};
+
+struct Chunk root <read=ReadChunk>;

@@ -1,0 +1,61 @@
+TinyObjects (EResType 0xF8)
+===========================
+
+template: TinyObjects.bt
+
+small scattered stuff in a level (litter, bottles, water plants ...). the
+resource only has the geometry of each tiny object type, instance positions
+are in the level data, not the rpack. one per level pack, named
+"<level>_foliage". section v5, checked on all 42 of them in dl1 + dlbb.
+
+3 parts (TinyObjects, VertexData 0xF0, IndexData 0xF1), or just 1
+(TinyObjects) when the level has none. then the part is only
+uint32 count = 0.
+
+
+1. TinyObjects part
+-------------------
+
+  uint32    count
+  TinyMesh  meshes[count]     32 bytes each
+  char      strings[]         NUL terminated, until end of part
+
+  TinyMesh (32 bytes)
+  00  uint32  meshNameOffset      from part start, e.g.
+                                  "water_vegetation_b.msh"
+  04  uint32  materialNameOffset  e.g. "water_vegetation_b.mat"
+  08  uint32  vertexOffset        bytes into VertexData
+  0C  uint32  indexOffset         bytes into IndexData
+  10  uint32  vertexCount
+  14  uint32  indexCount          triangle list
+  18  uint32  alwaysOne           1 everywhere
+  1C  float   radius              bounding sphere around the local origin
+                                  (= max vertex distance from 0,0,0)
+
+meshes[0].meshNameOffset == 4 + 32*count, strings come right after the
+table.
+
+
+2. VertexData
+-------------
+
+32 bytes per vertex, same as mesh format "B" (../mesh/Mesh.txt):
+
+  00  float[3]     position
+  0C  byte4 snorm  normal xyz (v/127), w = 127
+  10  half[2]      uv0
+  14  half[2]      uv1
+  18  byte4 snorm  tangent xyz, w = +-127 handedness
+  1C  ubyte4       vertex color (D3DCOLOR)
+
+every mesh's vertex block starts on a multiple of 160 bytes:
+  vertexOffset[0]   = 0
+  vertexOffset[i+1] = vertexOffset[i] + roundUp(vertexCount[i]*32, 160)
+part ends after the last padded block, padding is 0.
+
+
+3. IndexData
+------------
+
+uint16, local to the mesh (0..vertexCount-1), no padding:
+  indexOffset[i+1] = indexOffset[i] + indexCount[i]*2

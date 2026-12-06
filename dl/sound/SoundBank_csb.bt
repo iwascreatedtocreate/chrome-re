@@ -1,0 +1,36 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: SoundBank_csb.bt
+//   Authors: batuhan
+//   Purpose: Dying Light sound bank container (.csb)
+//  Category: Game
+// File Mask: *.csb
+//
+// table of FSB5 banks. see SoundBank_csb.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    char   name[64];
+    uint32 offset <format=hex>;
+    uint32 size;
+    uint32 channels;
+    uint32 samples;
+    uint32 lengthMs;
+    uint32 zero;
+} Entry <read=name>;
+
+ubyte  reserved[64];
+uint32 tableOffset;
+uint32 count;
+uint32 kind;
+FSeek(tableOffset);
+Entry  entries[count];
+
+// note: banks are huge, only map the first few so 010 stays usable
+local int i;
+for (i = 0; i < count && i < 64; i++) {
+    FSeek(entries[i].offset);
+    struct { char magic[4]; ubyte rest[entries[i].size - 4]; } bank;
+}

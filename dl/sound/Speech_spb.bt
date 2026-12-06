@@ -1,0 +1,47 @@
+//------------------------------------------------
+//--- 010 Editor Binary Template
+//
+//      File: Speech_spb.bt
+//   Authors: batuhan
+//   Purpose: Dying Light speech lip sync packs (.spb)
+//  Category: Game
+// File Mask: *.spb
+//
+// see Speech_spb.txt
+//------------------------------------------------
+LittleEndian();
+
+typedef struct {
+    ubyte  nameLength;
+    char   name[nameLength];
+    ubyte  flags;
+    if (parentof(this).version >= 4) float a;
+    float  b;
+    uint32 storedBytes;
+    if (storedBytes) ubyte data[storedBytes];   // 0xff k = k zero frames
+} Track <read=name, optimize=false>;
+
+typedef struct {
+    uint32 version;
+    uint32 frameCount;
+    float  frameTime;
+    uint32 trackCount;
+    if (trackCount) Track tracks[trackCount];
+} Payload;
+
+typedef struct {
+    uint32 zero0;
+    uint32 offset <format=hex>;
+    uint32 size;
+    uint32 zero1;
+    char   name[64];
+    local int64 back = FTell();
+    if (size) { FSeek(offset); Payload payload; }
+    FSeek(back);
+} Entry <read=name, optimize=false>;
+
+uint32 version;
+uint32 one;
+uint32 count;
+uint32 dataSize;
+if (count) Entry entries[count];
