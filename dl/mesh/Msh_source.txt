@@ -1,41 +1,41 @@
-.msh - source mesh (what the exporter writes, what ResPackCompiler eats)
+.msh - Source mesh (what the exporter writes, what ResPackCompiler eats)
 =======================================================================
 
-template: Msh_source.bt
+Template: Msh_source.bt
 
-not the same thing as the Mesh part inside an rpack. .msh is the editor /
+Not the same thing as the Mesh part inside an rpack. .msh is the editor /
 exporter side file, ResPackCompiler turns it into Mesh + Skin + MeshFixups +
 VertexData + IndexData (see Mesh.txt). MeshRoot.name in the compiled part
 is the .msh file name it came from.
 
-where they are: DevTools/DW/Data/Foliage (153, tiny object sources) in both
-dl1's DevTools folder and the standalone Developer Tools, plus whatever
-workshop projects export (data/import_default/...). the shipped game itself
+Where they are: DevTools/DW/Data/Foliage (153, tiny object sources) in both
+DL1's dev tools folder and the standalone Developer Tools, plus whatever
+workshop projects export (data/import_default/...). The shipped game itself
 has no .msh, only rpacks.
 
-reader is meshlib.cpp in the dev tools engine (engine_x64_rwdi.dll,
-+0x74e890 top level, +0x74d8e0 node, +0x74cac0 old 4x4 node). checked on
+Reader is meshlib.cpp in the dev tools engine (engine_x64_rwdi.dll,
++0x74e890 top level, +0x74d8e0 node, +0x74cac0 old 4x4 node). Checked on
 all 1063 .msh files: every chunk tree parses to the exact end, all header
 counts match.
 
-little endian.
+Little endian.
 
 
-1. chunks
+1. Chunks
 ---------
 
-everything is a chunk:
+Everything is a chunk:
 
-  00  uint32  id
+  00  uint32  ID
   04  uint32  version     0 everywhere
   08  uint32  totalSize   header + data + all child chunks
   0C  uint32  dataSize    own data right after the header
   10  data[dataSize]
-  ..  child chunks until offset + totalSize
+  ..  Child chunks until offset + totalSize
 
-the file itself is chunk 0x0048534D ("MSH\0"), totalSize == file size.
+The file itself is chunk 0x0048534D ("MSH\0"), totalSize == file size.
 
-tree:
+Tree:
 
   "MSH\0"   header (12 bytes)
     0x500   material names
@@ -49,7 +49,7 @@ tree:
         0x195   binormals          0x196  binormals, 2nd set
         0x104   morph targets
         0x110 .. 0x113   vertex colors, sets 0-3
-        0x120 .. 0x123   uvs, sets 0-3
+        0x120 .. 0x123   UVs, sets 0-3
         0x130   skin weights, raw
         0x131   skin weights, packed
         0x140   indices
@@ -60,8 +60,8 @@ tree:
     0x800   uniform scale
     0x801   xyz scale
 
-what shows up in shipped files: MSH, 500, 700, 1, 3, 100, 101, 102, 103,
-110, 120, 121, 140, 151, 160, 195, 601, 602. the rest is only known from
+What shows up in shipped files: MSH, 500, 700, 1, 3, 100, 101, 102, 103,
+110, 120, 121, 140, 151, 160, 195, 601, 602. The rest is only known from
 the reader.
 
 
@@ -76,8 +76,8 @@ the reader.
 3. 0x500 / 0x700 - name lists
 -----------------------------
 
-char[64] each, NUL terminated. bytes after the NUL are leftover junk from
-the exporter's buffer, ignore them. the reader takes materialCount /
+char[64] each, NUL terminated. Bytes after the NUL are leftover junk from
+the exporter's buffer, ignore them. The reader takes materialCount /
 surfaceNameCount entries (one chunk usually holds them all).
 
   0x500  material file names: "cigarette_a.mat", "paper_foliage.mat"
@@ -86,12 +86,12 @@ surfaceNameCount entries (one chunk usually holds them all).
          "Plastic", "Wood", "Metal", "Flexible", "Sand"
 
 
-4. node chunks
+4. Node chunks
 --------------
 
 0x003: 208 bytes, matrices 3x4 row major
 0x002: same 208 bytes but both matrices stored transposed (column major),
-       the reader swaps them back. not in shipped files.
+       the reader swaps them back. Not in shipped files.
 0x001: 240 bytes, older one, both matrices are full 4x4 (52 Foliage files)
 
 0x003 / 0x002 layout:
@@ -99,7 +99,7 @@ surfaceNameCount entries (one chunk usually holds them all).
   00  uint32     type          1 mesh, 4 helper (compiled side also has
                                2 skinned, 8 bone)
   04  char[64]   name          "Plane001", "water_vegetation_c",
-                               "Pickup_Helper". junk after the NUL again
+                               "Pickup_Helper". Junk after the NUL again
   44  uint16     parent        0xFFFF = root
   46  uint16     childCount    nodes whose parent is this one
   48  uint32     surfaceCount  number of 0x100 children
@@ -116,7 +116,7 @@ surfaceNameCount entries (one chunk usually holds them all).
   D8  float[3]   boundsExtent
   E4  uint32[3]  reserved      junk ("    " etc), ignore
 
-bounds were checked against the positions, center/extent matches on every
+Bounds were checked against the positions, center/extent matches on every
 surface.
 
 
@@ -128,9 +128,9 @@ surface.
   08  uint32  partCount          1 in every shipped file
   0C  uint32  morphTargetCount   for 0x104
 
-the children carry the actual arrays, sizes are always vertexCount * stride:
+The children carry the actual arrays, sizes are always vertexCount * stride:
 
-  id      stride  what
+  ID      stride  what
   101     12      float3 position
   171     12      float3 position, 2nd set
   102     12      float3 normal
@@ -139,9 +139,9 @@ the children carry the actual arrays, sizes are always vertexCount * stride:
   191     12      float3 tangent, 2nd set
   195     12      float3 binormal
   196     12      float3 binormal, 2nd set
-  110-113  4      vertex color rgba bytes, sets 0-3 (0xFFFFFFFF = white is
+  110-113  4      vertex color RGBA bytes, sets 0-3 (0xFFFFFFFF = white is
                   what most files have)
-  120-123  8      float2 uv, sets 0-3
+  120-123  8      float2 UV, sets 0-3
   130     12      skin: uint8 boneIndex[4], uint16 weight[4]
   140      2      uint16 index, indexCount of them, triangle list
                   (stride is per index here, not per vertex)
@@ -163,8 +163,8 @@ the children carry the actual arrays, sizes are always vertexCount * stride:
   34  float     uvScale          1.0
   38  uint32    uvStride         8
 
-in memory the reader moves position stride in front of the params, on disk
-it's format / params / stride like above. every shipped
+In memory the reader moves position stride in front of the params, on disk
+it's format / params / stride like above. Every shipped
 file has these exact default values (2 = float3, 3 = float2), so no
 quantized .msh exists to check other formats against.
 
@@ -183,7 +183,7 @@ morphTargetCount times:
     1: uint8 index                         (weight = 0x7FFF implied)
     2: uint8 index[2], uint16 weight[2]
     3: uint8 index[3], uint16 weight[3]
-expands into the same 12 byte layout as 0x130.
+Expands into the same 12 byte layout as 0x130.
 
 
 5.4 0x151 - parts (12 + 2*boneCount bytes each, partCount of them)
@@ -204,14 +204,14 @@ uint16:
   08  uint16  bones[boneCount]
 
 
-6. collision and scale
+6. Collision and scale
 ----------------------
 
 0x601 / 0x602 / 0x603 hold a "Pckd" blob (same format as Collision.txt,
-version 6). at mesh level they fill the three MeshRoot.collision slots of
-the compiled mesh. nodes have their own slots too (601-603 for 0x002/0x003
+version 6). At mesh level they fill the three MeshRoot.collision slots of
+the compiled mesh. Nodes have their own slots too (601-603 for 0x002/0x003
 nodes, 601/602 for 0x001), compiled MeshElement only keeps two.
-shipped files only use them at mesh level, only 601 and 602, both Pckd.
+Shipped files only use them at mesh level, only 601 and 602, both Pckd.
 
 0x800: float, uniform scale (written to all three axes)
 0x801: float[3], per axis scale

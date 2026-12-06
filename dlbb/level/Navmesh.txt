@@ -1,20 +1,20 @@
-.navmesh - ai navigation mesh ("NAVM")
+.navmesh - AI navigation mesh ("NAVM")
 ======================================
 
-template: Navmesh.bt
+Template: Navmesh.bt
 
-tiled nav mesh of a level (also the *_minimap.navmesh files). writer /
+Tiled nav mesh of a level (also the *_minimap.navmesh files). Writer /
 reader in engine_x64_rwdi.dll (+0x5314a0 / +0x5317bd, tile +0x531ed0).
-layout looks a lot like a recast/detour tiled mesh but it's techland's
+Layout looks a lot like a Recast/Detour tiled mesh but it's Techland's
 own serialization.
 
-checked on all 97 files: header, every tile and the tile hash buckets
+Checked on all 97 files: header, every tile and the tile hash buckets
 parse to the exact end.
 
-little endian.
+Little endian.
 
 
-1. header (48 bytes)
+1. Header (48 bytes)
 --------------------
 
   00  char[4]   magic        "NAVM"
@@ -29,7 +29,7 @@ little endian.
   2C  uint32    tileCount
 
 
-2. tiles (tileCount times)
+2. Tiles (tileCount times)
 --------------------------
 
   uint32[3]  tileKey      (layer, x, z) style, (0, 8, 8) (0, 9, 8) ...
@@ -42,7 +42,7 @@ little endian.
   float[3]   extentMin    -4, -4, -4
   float[3]   extentMax    4, 4, 4
 
-then ten arrays, each one is  uint32 count + count * elementSize:
+Then ten arrays, each one is  uint32 count + count * elementSize:
 
   #  size  notes
   0  10    polys: 5 x uint16, the writer clears bit 15 of the 4th word
@@ -62,16 +62,16 @@ then ten arrays, each one is  uint32 count + count * elementSize:
     uint32 n1, uint16[n1]
     uint32 n2, 24 bytes each [n2]
 
-todo: names for arrays 1-9. sizes and order come from the writer and hold
+todo: names for arrays 1-9. Sizes and order come from the writer and hold
 for every tile of every file, the meaning of each array isn't pinned down.
 
 
-3. tile hash
+3. Tile hash
 ------------
 
-after the last tile, (hashMask + 1) buckets:
+After the last tile, (hashMask + 1) buckets:
 
   uint32  count
   uint32  tileIndex[count]     the tiles that hash into this bucket
 
-the counts add up to tileCount.
+The counts add up to tileCount.

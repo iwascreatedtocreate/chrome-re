@@ -1,32 +1,32 @@
-animations (EResType 0x40), "ANM2"
+Animations (EResType 0x40), "ANM2"
 ==================================
 
-template: Animation_ANM2.bt. it maps header, metadata and tables. the bit
+Template: Animation_ANM2.bt. It maps header, metadata and tables. The bit
 streams inside the blocks need actual code, sec. 5 has the full codec.
 
-one file = one part = one .anm2. section v2.
+One file = one part = one .anm2. Section v2.
 
-layout and codec come from the engine (dev tools engine_x64_rwdi.dll:
+Layout and codec come from the engine (dev tools engine_x64_rwdi.dll:
 AnimCore::Anm2::Header_Version0/1, endian swap +0xe2ca0 / +0xe35b0, frame
 cursor +0xe3490, pose decoder +0xd6870, block decoder +0xd7b30, bit
-unpackers +0xd6550 / +0xd6700). checked on all 25769 animations of dl1 +
-dlbb: every block gets eaten to the exact byte, const/animated channel
+unpackers +0xd6550 / +0xd6700). Checked on all 25769 animations of DL1 +
+Bad Blood: every block gets eaten to the exact byte, const/animated channel
 counts match, rotation |xyz| <= 1, scale is 1.0 and the last row of each
 block == first row of the next one.
 
-file has to be 16 byte aligned in memory (engine checks). little endian.
+File has to be 16 byte aligned in memory (engine checks). Little endian.
 
 
-1. header start
+1. Header start
 ---------------
 
   00  char[4]  magic     "ANM2"
-  04  uint16   version   42 (0x2A). byte swapped = big endian file
+  04  uint16   version   42 (0x2A). Byte swapped = big endian file
   06  uint16   layout    0 = Header_Version0, 1 = Header_Version1
                          (919 files layout 0, 24850 layout 1)
 
 
-2. layout 0
+2. Layout 0
 -----------
 
   08  uint16  fps            30
@@ -43,27 +43,27 @@ file has to be 16 byte aligned in memory (engine checks). little endian.
   20+metadataSize     uint32 boneHashes[boneCount]
   ..                  uint16 chunkEndFrame[chunkCount]  last frame of
                       chunk i, cumulative
-  ..                  free bytes up to headerSize (zero or leftover text,
+  ..                  Free bytes up to headerSize (zero or leftover text,
                       sometimes a dev comment, ignore)
   align2048(headerSize)  payload, chunk i at payload + i*0x10000
 
-engine checks: fileSize >= align2048(headerSize), layout == 0,
+Engine checks: fileSize >= align2048(headerSize), layout == 0,
 constCount + animCount == 9*boneCount.
 
-blocks in chunk i (cl(x) = ceil(x/15)):
+Blocks in chunk i (cl(x) = ceil(x/15)):
   blockCount_i = cl(end_i) - (i > 0 ? cl(end_{i-1}) : 0)
                  + (i == last && end_i % 15 == 0 ? 1 : 0)
 
-chunk = uint16 blockOffset[blockCount+1] (16 byte units from chunk start),
-then the blocks. block k = chunk + 16*blockOffset[k] .. 16*blockOffset[k+1].
-last offset of the last chunk lands exactly on fileSize. layout 0 blocks
-are all DataBlocks (sec. 5). six layout 0 files have chunkCount 0 and no
+Chunk = uint16 blockOffset[blockCount+1] (16 byte units from chunk start),
+then the blocks. Block k = chunk + 16*blockOffset[k] .. 16*blockOffset[k+1].
+Last offset of the last chunk lands exactly on fileSize. Layout 0 blocks
+are all DataBlocks (sec. 5). Six layout 0 files have chunkCount 0 and no
 payload (4096 bytes, pose only).
 
-frame f = global block f / 15, row f % 15 (blocks numbered across chunks).
+Frame f = global block f / 15, row f % 15 (blocks numbered across chunks).
 
 
-3. layout 1
+3. Layout 1
 -----------
 
   08  uint16     frameCount     == sum(chunkFrames) + 1
@@ -75,18 +75,18 @@ frame f = global block f / 15, row f % 15 (blocks numbered across chunks).
   16  uint8[10]  reserved       0
   20  uint32     boneHashes[boneCount]
   ..  uint16     chunkFrames[chunkCount]   frames (intervals) per chunk
-  ..  padding up to payloadOffset
+  ..  Padding up to payloadOffset
   payloadOffset + i*0x10000: chunk i
 
-chunk i: blockCount = ceil(chunkFrames[i]/15) + 1
+Chunk i: blockCount = ceil(chunkFrames[i]/15) + 1
   uint16 blockOffset[blockCount+1] (16 byte units)
   block 0  = Metadata for this chunk   <- one per chunk in layout 1
   block 1.. = DataBlocks
-frame f: subtract chunkFrames until it fits in chunk i, then
+Frame f: subtract chunkFrames until it fits in chunk i, then
   block = f_in_chunk / 15 + 1, row = f_in_chunk % 15.
-last chunk ends exactly at fileSize.
+Last chunk ends exactly at fileSize.
 
-no fps in layout 1, it comes from the AnimationScr record.
+No fps in layout 1, it comes from the AnimationScr record.
 
 
 4. Metadata
@@ -118,19 +118,19 @@ boneChannelMask, one byte per bone, bit set = channel is CONSTANT:
   bits 0,1,2  rotation x y z
   bits 3,4,5  translation x y z
   bit 6       scale x y z (all three)
-  bit 7       set on every bone in layout 1, clear in layout 0. decoder
+  bit 7       set on every bone in layout 1, clear in layout 0. Decoder
               never looks at it
 constCount = sum over bones of popcount(bits 0-5) + 3*bit6.
 
-channel order: bone by bone, inside a bone rx ry rz tx ty tz sx sy sz.
-constant channels take the next constValues[] entry, animated ones the
+Channel order: bone by bone, inside a bone rx ry rz tx ty tz sx sy sz.
+Constant channels take the next constValues[] entry, animated ones the
 next animated index (0..animCount-1), same order.
 
 
 5. DataBlock - 16 rows (frames 0..15 of the block), all animated channels
 -------------------------------------------------------------------------
 
-ceil(animCount/8) Groups back to back. a group = 8 animated channels (last
+ceil(animCount/8) Groups back to back. A group = 8 animated channels (last
 group padded with dummy lanes) as 8 parallel 16 bit "lanes":
 
   group = array of 16 byte rows, row j = 8 x uint16, one word per lane
@@ -138,31 +138,31 @@ group padded with dummy lanes) as 8 parallel 16 bit "lanes":
   each lane is a bit stream read MSB first: bit p = bit (15 - p%16) of
   word p/16.
 
-group header = first word of every lane:
+Group header = first word of every lane:
   width[k]   = lane[k] >> 12          k = 0..7
   width[8+k] = (lane[k] >> 8) & 0xF   k = 0..7
   15 means 16, 0 means the row is all zero.
-bits 0..7 of that first word are already data: data starts at bit 8 of
+Bits 0..7 of that first word are already data: data starts at bit 8 of
 every lane.
 
-for row r = 0..15 read width[r] bits from each lane as signed two's
+For row r = 0..15 read width[r] bits from each lane as signed two's
 complement -> d[r][lane].
-group size = align16(8 + sum(width)) bits per lane, x 8 lanes x 2 bytes.
+Group size = align16(8 + sum(width)) bits per lane, x 8 lanes x 2 bytes.
 
-reconstruction (2nd order prediction, int16 math):
+Reconstruction (2nd order prediction, int16 math):
   v[0] = d[0]
   v[1] = d[1] + v[0]
   v[r] = d[r] + sat16(2*v[r-1] - v[r-2])     r >= 2
   (sat16 = clamp to -32768..32767, the add itself wraps like int16)
 
-channel value = v[r][lane] * quant[group].scale[lane] + quant[group].offset[lane]
+Channel value = v[r][lane] * quant[group].scale[lane] + quant[group].offset[lane]
 
-row 15 of a block is the same frame as row 0 of the next (one frame
-overlap). the engine only decodes rows up to the frame it needs and lerps
+Row 15 of a block is the same frame as row 0 of the next (one frame
+overlap). The engine only decodes rows up to the frame it needs and lerps
 between row r and r+1 with the fractional time.
 
 
-6. pose
+6. Pose
 -------
 
   rotation:    quat (x, y, z, w), w = sqrt(max(0, 1 - x*x - y*y - z*z))
@@ -170,11 +170,11 @@ between row r and r+1 with the fractional time.
   scale:       (sx, sy, sz), constant 1.0 in every shipped anim
   local to the parent bone.
 
-bones are matched by boneHashes[i], a 32 bit hash of the bone name, against
+Bones are matched by boneHashes[i], a 32 bit hash of the bone name, against
 the skeleton's own hash list.
 
-todo: the hash function. tried plain crc32, crc32 seeded with the fnv
+todo: the hash function. Tried plain CRC32, CRC32 seeded with the fnv
 offset (the engine's string hash at +0x6958d0), fnv-1/1a and the usual
 variants (lower/upper case, trailing NUL), none of them reproduce the
-values from the mesh bone names. for retargeting, match hashes between
+values from the mesh bone names. For retargeting, match hashes between
 files that share a skeleton, or go by bone order.

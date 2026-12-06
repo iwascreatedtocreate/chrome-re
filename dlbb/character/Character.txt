@@ -1,17 +1,17 @@
-character files: .fed, .chr
+Character files: .fed, .chr
 ===========================
 
-template: FaceExpressions_fed.bt
+Template: FaceExpressions_fed.bt
 
 
-.fed - facial expressions
+.fed - Facial expressions
 -------------------------
 
-data/characters/<...>/<name>.fed in the paks. maps an expression name to a
-set of morph target weights on the head. loaded by engine_x64_rwdi.dll
-(+0x318b70). checked on all 26 files, parse to the exact end.
+data/characters/<...>/<name>.fed in the paks. Maps an expression name to a
+set of morph target weights on the head. Loaded by engine_x64_rwdi.dll
+(+0x318b70). Checked on all 26 files, parse to the exact end.
 
-little endian, string = uint16 length + chars.
+Little endian, string = uint16 length + chars.
 
   uint32  expressionCount
   expressionCount x {
@@ -25,15 +25,15 @@ little endian, string = uint16 length + chars.
   }
 
 
-.chr - old character rig dump (not used by dying light)
+.chr - Old character rig dump (not used by Dying Light)
 --------------------------------------------------------
 
 23 files under data/characters in the paks (zombie_man_a, survivor_a,
-osman ...). nothing in dl1's dlls has a ".chr" string or a loader for it,
+osman ...). Nothing in DL1's dlls has a ".chr" string or a loader for it,
 and no script, def or preset references one, so these are leftovers from
-an older chrome engine pipeline.
+an older Chrome Engine pipeline.
 
-what's there:
+What's there:
 
   uint16  version        4 (one file, men_thug/thug.chr, is 3 and laid
                          out differently)
@@ -45,5 +45,5 @@ what's there:
   then float data: per bone scale / rotation / transform blocks, plus
   long runs of 3x3 / 4x4 identity matrices at the end
 
-todo: the float block layout. low priority since the game never reads
+todo: the float block layout. Low priority since the game never reads
 these.

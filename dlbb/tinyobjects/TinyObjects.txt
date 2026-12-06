@@ -1,15 +1,15 @@
 TinyObjects (EResType 0xF8)
 ===========================
 
-template: TinyObjects.bt
+Template: TinyObjects.bt
 
-small scattered stuff in a level (litter, bottles, water plants ...). the
+Small scattered stuff in a level (litter, bottles, water plants ...). The
 resource only has the geometry of each tiny object type, instance positions
-are in the level data, not the rpack. one per level pack, named
-"<level>_foliage". section v5, checked on all 42 of them in dl1 + dlbb.
+are in the level data, not the rpack. One per level pack, named
+"<level>_foliage". Section v5, checked on all 42 of them in DL1 + Bad Blood.
 
 3 parts (TinyObjects, VertexData 0xF0, IndexData 0xF1), or just 1
-(TinyObjects) when the level has none. then the part is only
+(TinyObjects) when the level has none. Then the part is only
 uint32 count = 0.
 
 
@@ -48,10 +48,10 @@ table.
   18  byte4 snorm  tangent xyz, w = +-127 handedness
   1C  ubyte4       vertex color (D3DCOLOR)
 
-every mesh's vertex block starts on a multiple of 160 bytes:
+Every mesh's vertex block starts on a multiple of 160 bytes:
   vertexOffset[0]   = 0
   vertexOffset[i+1] = vertexOffset[i] + roundUp(vertexCount[i]*32, 160)
-part ends after the last padded block, padding is 0.
+Part ends after the last padded block, padding is 0.
 
 
 3. IndexData

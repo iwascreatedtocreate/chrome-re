@@ -1,14 +1,14 @@
-meshes (EResType 0x10 / 0x11 / 0x12 / 0xF0 / 0xF1)
+Meshes (EResType 0x10 / 0x11 / 0x12 / 0xF0 / 0xF1)
 ===================================================
 
-templates:
+Templates:
   Mesh.bt         Mesh part (0x10), walks the tree from the root
   MeshFixups.bt   MeshFixups part (0x11)
   Skin.bt         Skin part (0x12), notes in Skin.txt
   Collision.bt    "Pckd" / "MtgH" blobs inside the Mesh part, notes in
                   Collision.txt
 
-a mesh file has 5 parts (4 dl1 meshes only have the first 3):
+A mesh file has 5 parts (4 DL1 meshes only have the first 3):
 
   Mesh        (0x10)  serialized c++ object tree (section v15, align 16)
   Skin        (0x12)  skin / variant table, see Skin.txt
@@ -16,24 +16,24 @@ a mesh file has 5 parts (4 dl1 meshes only have the first 3):
   VertexData  (0xF0)  raw vertex buffer
   IndexData   (0xF1)  raw 16-bit index buffer
 
-checked on all ~20k meshes of dl1 + dlbb + editor_meshes.
+Checked on all ~20k meshes of DL1 + Bad Blood + editor_meshes.
 
 
-1. the Mesh part is a memory image
+1. The Mesh part is a memory image
 ----------------------------------
 
-it's just the object tree dumped as one block. every pointer is 8 bytes:
+It's just the object tree dumped as one block. Every pointer is 8 bytes:
 
   0                  null
   targetOffset + 1   points to Mesh[targetOffset]
 
-the +1 is there so offset 0 isn't null. on load the engine walks
-MeshFixups.pointerOffsets and patches them to real addresses. offsets below
+The +1 is there so offset 0 isn't null. On load the engine walks
+MeshFixups.pointerOffsets and patches them to real addresses. Offsets below
 are from the start of the Mesh part, "ptr" = one of these pointers.
 
-blocks come in the order MeshFixups lists them. strings are plain char
+Blocks come in the order MeshFixups lists them. Strings are plain char
 blocks (type 0) and aren't aligned, so blocks can start on odd offsets
-(hence the +1 thing). gaps between blocks are alignment padding.
+(hence the +1 thing). Gaps between blocks are alignment padding.
 
 
 2. MeshFixups (0x11)
@@ -52,16 +52,16 @@ blocks (type 0) and aren't aligned, so blocks can start on odd offsets
                       (plain number arrays)
     uint32 count
 
-element size = (next block offset - offset) / count, last block ends at
-meshPartSize. struct types have a fixed size (table 3), raw blocks are
+Element size = (next block offset - offset) / count, last block ends at
+meshPartSize. Struct types have a fixed size (table 3), raw blocks are
 uint16 / uint32 / float arrays and what they mean depends on who points at
 them.
 
 
-3. struct types
+3. Struct types
 ---------------
 
-  id  size  name                pointed to by
+  ID  size  name                pointed to by
   0   1     char                strings
   1   128   MeshRoot            always at offset 0
   2   208   MeshElement         MeshRoot.elements
@@ -80,7 +80,7 @@ them.
   20  16    LodDistances        MeshRoot.lodDistances
   -1  -     raw                 typeTag 0xFFFFFFFF
 
-names are mine, the engine doesn't give them out.
+Names are mine, the engine doesn't give them out.
 
 
 3.1 MeshRoot (type 1, 128 bytes, offset 0)
@@ -102,7 +102,7 @@ names are mine, the engine doesn't give them out.
   60  int32     reserved1       -1
   64  uint32    elementCount
   68  uint32    rootValue68     1..8. == skin count in 58% of meshes,
-                                == material slot count in 26%. no exact
+                                == material slot count in 26%. No exact
                                 rule found
   6C  uint32    materialOrderCount
   70  uint32    morphNameCount
@@ -119,7 +119,7 @@ materialOrder is a uint32 list with values 0..18, mostly descending
   00  float[12]  localMatrix    3x4 row major, rows = [r0 r1 r2 t]
                                 (rotation cols 0-2, translation col 3)
   30  float[12]  matrix2        second 3x4 (bind / object space)
-  60  float[3]   boundsCenter   local aabb center
+  60  float[3]   boundsCenter   local AABB center
   6C  float[3]   boundsExtent   half size, always >= 0
   78  ptr char   name           "hook_060", "l_hand", "body"
   80  ptr        morphs         -> SurfaceMorph[surfaceCount] or null
@@ -136,17 +136,17 @@ materialOrder is a uint32 list with values 0..18, mostly descending
   CA  uint8      surfaceCount
   CB  uint8      pad            0
 
-flags (bits seen: 0x1 0x2 0x4 0x100 0x200 0x400 0x1000 0x2000 0x4000).
-no engine names for these, this is just what they line up with:
-  0x0004  has geometry. on every type 1/2, never on 4/8
+Flags (bits seen: 0x1 0x2 0x4 0x100 0x200 0x400 0x1000 0x2000 0x4000).
+No engine names for these, this is just what they line up with:
+  0x0004  has geometry. On every type 1/2, never on 4/8
   0x0002  helper. 61% of type 4, basically never elsewhere
   0x0001  transform node. 91% of bones, 16% of helpers, 9% of meshes
   0x0100 0x0200 0x0400 0x4000
           always together. ~98% of static meshes and 92% of elements with
-          collision blobs, off on most skinned meshes. probably the
+          collision blobs, off on most skinned meshes. Probably the
           exporter's per-element collision / physics switches
   0x1000 0x2000  bones only (26% / 7% of bones)
-common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
+Common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
 
 
 3.3 Surface (type 4, 48 bytes), one vertex/index range of an element
@@ -188,7 +188,7 @@ common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
 
   00  ptr     data        -> half[4] per (vertex, target), so
                           vertexCount * targetCount * 8 bytes (raw block of
-                          vertexCount*targetCount*4 uint16). null if none
+                          vertexCount*targetCount*4 uint16). Null if none
   08  ptr     targets     -> uint32[targetCount]
   10  uint32  vertexCount == SurfaceGeometry.vertexCount
   14  uint32  targetCount usually == MeshRoot.morphNameCount
@@ -200,7 +200,7 @@ common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
 
   MaterialTable
   00  ptr     entries        -> MaterialEntry[materialCount]
-  08  uint16  slotCount      material slots of the mesh. first slotCount
+  08  uint16  slotCount      material slots of the mesh. First slotCount
                              entries are each slot's default, the rest are
                              alternatives for skins
   0A  uint16  materialCount
@@ -234,7 +234,7 @@ common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
 3.10 StringPtr (type 7, 8 bytes): ptr char -> morph target name.
 
 
-4. vertex types / formats
+4. Vertex types / formats
 -------------------------
 
   type  size  what
@@ -244,10 +244,10 @@ common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
               into PartBones.bones
   0x0F   4    FLOAT16_2
   0x10   8    FLOAT16_4
-  0x1F   4    engine type, 4 x signed byte, x/127. normal w = 127,
+  0x1F   4    engine type, 4 x signed byte, x/127. Normal w = 127,
               tangent w = +-127 = bitangent sign
 
-formats in shipped meshes:
+Formats in shipped meshes:
   A  20 B  POSITION half4 | NORMAL byte4n | TEXCOORD0 half2 | TANGENT byte4n
   B  32 B  POSITION float3 | NORMAL byte4n | TEXCOORD0 half2 |
            TEXCOORD1 half2 | TANGENT byte4n | COLOR d3dcolor
@@ -255,29 +255,29 @@ formats in shipped meshes:
            NORMAL byte4n | TEXCOORD0 half2 | TEXCOORD1 half2 |
            TANGENT byte4n | COLOR d3dcolor
 
-format A: position.w is 1.0 on ~97% of vertices, some meshes have other
-stuff in there (0.0, ~2.0 ...). just use xyz.
+Format A: position.w is 1.0 on ~97% of vertices, some meshes have other
+stuff in there (0.0, ~2.0 ...). Just use xyz.
 
 
 5. VertexData / IndexData
 -------------------------
 
 VertexData: vertices of all surfaces, stride = sum of decl sizes.
-surface s = VertexData[streamOffsets[0] : + vertexCount*stride].
+Surface s = VertexData[streamOffsets[0] : + vertexCount*stride].
 
 IndexData: uint16, relative to the surface's first vertex (< vertexCount).
 3 surfaces in the whole game break that and 9 point past the end of
-VertexData. broken source assets, the engine reads them as is.
+VertexData. Broken source assets, the engine reads them as is.
 
-surface s starts at byte indexOffset, part k at
+Surface s starts at byte indexOffset, part k at
 indexOffset + 2 * sum(partIndexCounts[0..k-1]), partIndexCounts[k] indices.
 indexOffset of consecutive surfaces gets rounded up to 4.
 
-material of part k = MaterialTable.entries[ skin remap of slot
-partMaterials[k] ]. default skin = the slot index itself.
+Material of part k = MaterialTable.entries[ skin remap of slot
+partMaterials[k] ]. Default skin = the slot index itself.
 
 
-6. exporting
+6. Exporting
 ------------
 
   root = Mesh[0:128]

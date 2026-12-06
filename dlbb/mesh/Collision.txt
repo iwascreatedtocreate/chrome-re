@@ -1,14 +1,14 @@
-collision blobs inside Mesh parts ("Pckd" / "MtgH")
+Collision blobs inside Mesh parts ("Pckd" / "MtgH")
 ===================================================
 
-template: Collision.bt. cut the blob out of the Mesh part first: it's a
+Template: Collision.bt. Cut the blob out of the Mesh part first: it's a
 typeId 16 block in MeshFixups, pointed to by MeshRoot.collision0/1/2 or
 MeshElement.collision0/1.
 
-two kinds, first 4 bytes tell them apart. layouts come from the engine's
+Two kinds, first 4 bytes tell them apart. Layouts come from the engine's
 endian swap / writer code (engine_x64_rwdi.dll dev tools build, +0x758a90 /
-+0x7585e0 for Pckd, +0x5b6d30 / +0x5b6f70 for MtgH). checked on all 8760
-Pckd and 347 MtgH blobs of dl1 + dlbb.
++0x7585e0 for Pckd, +0x5b6d30 / +0x5b6f70 for MtgH). Checked on all 8760
+Pckd and 347 MtgH blobs of DL1 + Bad Blood.
 
 
 1. "Pckd" - triangle collision mesh with a bvh
@@ -20,7 +20,7 @@ Pckd and 347 MtgH blobs of dl1 + dlbb.
   0C  uint32   reserved    0
   10  body                 all offsets below are from the body start
 
-body header (0x30):
+Body header (0x30):
   00  uint32  reserved0         0
   04  uint32  reserved1         0
   08  uint32  primitivesOffset  -> Primitive[primitiveCount]  0x20 each
@@ -34,10 +34,10 @@ body header (0x30):
   28  uint32  reserved2         0
   2C  uint32  extra             0 or some per blob 32 bit value
 
-if bodySizeB - hullsOffset > hullCount*0x40 there are 8 more uint32 (32
+If bodySizeB - hullsOffset > hullCount*0x40 there are 8 more uint32 (32
 bytes) after the hull array.
 
-Primitive (0x20): 7 x uint32/float, uint16, uint16. never actually used.
+Primitive (0x20): 7 x uint32/float, uint16, uint16. Never actually used.
 
 CollPart (0x40):
   00  float[4]  boundsMin        xyz, w = 1.0
@@ -62,9 +62,9 @@ surface flags (small numbers).
 
 Hull (0x40): uint32[3], uint16, uint16, uint32[12]
 
-arrays in the body start on 16 byte boundaries. the padding is NOT zeroed,
+Arrays in the body start on 16 byte boundaries. The padding is NOT zeroed,
 it's leftover exporter memory (you'll see it right after the node array).
-ignore it.
+Ignore it.
 
 
 2. "MtgH" - heightfield (terrain meshes, "*_buildterrain_*")
@@ -89,6 +89,6 @@ ignore it.
     bits 0-15   height = value / 1024.0 - 64.0
     bits 16-23  0xFF solid, 0x00 hole (no collision, height is garbage).
                 55 / 56 / 198 on a few hundred samples
-    bits 24-31  surface material id (mostly 0..6, 64 / 65 too)
+    bits 24-31  surface material ID (mostly 0..6, 64 / 65 too)
 
-solid sample heights always stay inside boundsMin.y .. boundsMax.y.
+Solid sample heights always stay inside boundsMin.y .. boundsMax.y.

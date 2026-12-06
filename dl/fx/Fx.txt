@@ -1,11 +1,11 @@
-fx (EResType 0x50)
+Fx (EResType 0x50)
 ==================
 
-template: Fx.bt
+Template: Fx.bt
 
-section v2. exactly one per pack, named "FX". it's every particle / effect
-definition script the pack uses glued together. checked on all 59 Fx
-resources of dl1 + dlbb, parser ends exactly at the end every time.
+Section v2. Exactly one per pack, named "FX". It's every particle / effect
+definition script the pack uses glued together. Checked on all 59 Fx
+resources of DL1 + Bad Blood, parser ends exactly at the end every time.
 
   repeat:
       char   name[]     NUL terminated, no extension
@@ -23,9 +23,9 @@ resources of dl1 + dlbb, parser ends exactly at the end every time.
   9     LightDef()             7064
   10    BlurTrailDef()          208
   11    CameraShakeDef()        137
-  4, 5, 7 never show up in dl1 / dlbb
+  4, 5, 7 never show up in DL1 / Bad Blood
 
-script is the engine's .fx text syntax:
+Script is the engine's .fx text syntax:
 
   "amortyzer_car_smoke02_emiter" 00  00
   EmiterDef()

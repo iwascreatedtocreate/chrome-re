@@ -1,23 +1,23 @@
-.csb - sound bank container (FSB5 inside)
+.csb - Sound bank container (FSB5 inside)
 =========================================
 
-template: SoundBank_csb.bt
+Template: SoundBank_csb.bt
 
-all game audio (music_*.csb, all_in_maps_*.csb, all_quests_local.csb,
+All game audio (music_*.csb, all_in_maps_*.csb, all_quests_local.csb,
 menu.csb, per language speech folders ...). engine_x64_rwdi.dll opens them
-at +0x102034. the actual audio is plain FMOD FSB5 banks, one per sound,
+at +0x102034. The actual audio is plain FMOD FSB5 banks, one per sound,
 use any FSB5 tool on them once you've cut them out.
 
-checked on all 61 files (13.9 GB): the table sits right after the header,
+Checked on all 61 files (13.9 GB): the table sits right after the header,
 the banks follow back to back in offset order and the last one ends
-exactly at the file end. every entry points at "FSB5".
+exactly at the file end. Every entry points at "FSB5".
 
-little endian.
+Little endian.
 
   00  byte[64]  reserved     all zero
   40  uint32    tableOffset  0x4C
   44  uint32    count
-  48  uint32    kind         1 (quests / local speech), 2 (maps), 4 (dlc),
+  48  uint32    kind         1 (quests / local speech), 2 (maps), 4 (DLC),
                              5 (music), 6
   4C  Entry     entries[count]
   ..  FSB5 banks
@@ -33,4 +33,4 @@ little endian.
                          a few 22050 / 96000)
     uint32  zero
 
-kind is per file, the engine uses the file name to find banks anyway.
+Kind is per file, the engine uses the file name to find banks anyway.

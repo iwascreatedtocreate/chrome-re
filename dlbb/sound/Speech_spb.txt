@@ -1,23 +1,23 @@
-.spb - speech lip sync tracks
+.spb - Speech lip sync tracks
 =============================
 
-template: Speech_spb.bt
+Template: Speech_spb.bt
 
-per dialogue line morph target animation for the faces (the "phoneme
-data"). lives next to the speech banks: DW/Speech<Lang>/Data/*.spb.
-container read by engine_x64_rwdi.dll around +0x111ea7, the payload by
+Per dialogue line morph target animation for the faces (the "phoneme
+data"). Lives next to the speech banks: DW/Speech<Lang>/Data/*.spb.
+Container read by engine_x64_rwdi.dll around +0x111ea7, the payload by
 CSpeechBakerTracks::Load (+0x32a180, track data +0x329f60).
 
-checked on all 29 packs (16 empty ones, 13 with 29376 lines): payloads are
+Checked on all 29 packs (16 empty ones, 13 with 29376 lines): payloads are
 back to back and end exactly at the file end, every payload parses to its
 exact size, and all but 46 tracks rle-decode to exactly frameCount values.
-those 46 come out 1-10 frames longer (runs like FF FE overshoot a bit),
+Those 46 come out 1-10 frames longer (runs like FF FE overshoot a bit),
 the reader doesn't check the total.
 
-little endian.
+Little endian.
 
 
-1. container
+1. Container
 ------------
 
   00  uint32   version     1
@@ -26,7 +26,7 @@ little endian.
   0C  uint32   dataSize    bytes after the table (minus 4)
   10  Entry    entries[count]
   ..  uint32   0
-  ..  payloads, back to back
+  ..  Payloads, back to back
 
   Entry (80 bytes)
     uint32  zero
@@ -36,10 +36,10 @@ little endian.
     char    name[64]    the dialogue line, same name as the sound
                         ("player_challenge_jealousrunner03_usa02")
 
-an empty pack is 20 bytes (count 0).
+An empty pack is 20 bytes (count 0).
 
 
-2. payload (one per line)
+2. Payload (one per line)
 -------------------------
 
   uint32  version      3 or 4 (shipped files: 4)
@@ -56,11 +56,11 @@ an empty pack is 20 bytes (count 0).
     float   a                  version >= 4 only
     float   b
     uint32  storedBytes
-    uint8   data[storedBytes]  rle: a byte is one frame's weight
+    uint8   data[storedBytes]  RLE: a byte is one frame's weight
                                (0..255), 0xFF k = k frames of 0.
                                decodes to frameCount values
 
-tracks whose name doesn't exist on the mesh get skipped by the engine.
+Tracks whose name doesn't exist on the mesh get skipped by the engine.
 
 todo: flags / a / b. a is 0 in the files looked at, b looks like a
 peak or scale value (0.47, 0.84 ...).

@@ -1,21 +1,21 @@
-.radargeom - minimap / radar geometry
+.radargeom - Minimap / radar geometry
 =====================================
 
-template: Radargeom.bt
+Template: Radargeom.bt
 
 <level>.radargeom, loaded by gamedll_x64_rwdi.dll (reader +0x552fd0,
-the editor's NaviMeshGenerator plugin writes it). geometry the radar /
+the editor's NaviMeshGenerator plugin writes it). Geometry the radar /
 minimap draws: a mesh plus grouped index lists.
 
-checked on all 35 files, every one parses to the exact end.
+Checked on all 35 files, every one parses to the exact end.
 
-watch out: bad blood's packs (bb_lobby, bb_lobby_squads, practice, also
-in DL1's DevTools workshop/Main copies) use uint32 indices, dying light
-uses uint16. nothing in the file says which, you go by the game (or try
-both, only one ends exactly at the file end). the "idx" type below is
-uint16 for DL1, uint32 for bad blood.
+Watch out: Bad Blood's packs (bb_lobby, bb_lobby_squads, practice, also
+in DL1's dev tools workshop/Main copies) use uint32 indices, Dying Light
+uses uint16. Nothing in the file says which, you go by the game (or try
+both, only one ends exactly at the file end). The "idx" type below is
+uint16 for DL1, uint32 for Bad Blood.
 
-little endian. "array of T" = uint32 count + T[count].
+Little endian. "array of T" = uint32 count + T[count].
 
   float     cellSize        18.0
   int32     gridX           grid size / origin, in cells
@@ -46,5 +46,5 @@ little endian. "array of T" = uint32 count + T[count].
     array of uint32   items
   }
 
-todo: what a / b / c and the uint64 values mean. the reader just copies
+todo: what a / b / c and the uint64 values mean. The reader just copies
 them into the radar data, there's no name next to them.

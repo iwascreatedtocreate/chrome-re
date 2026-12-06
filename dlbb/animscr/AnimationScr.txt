@@ -1,12 +1,12 @@
-animation scripts: AnimationScr (0x42) + AnimationScrFixups (0x43)
+Animation scripts: AnimationScr (0x42) + AnimationScrFixups (0x43)
 ==================================================================
 
-templates: AnimationScr.bt (main part), AnimationScrFixups.bt (fixups)
+Templates: AnimationScr.bt (main part), AnimationScrFixups.bt (fixups)
 
-compiled anim script: the list of animations an object / character can play
+Compiled anim script: the list of animations an object / character can play
 (name, speed, frame range, blend) plus timed events (sounds, fx, ...).
-file = 2 parts, AnimationScr + AnimationScrFixups, section v2. checked on
-all 4834 unique AnimationScr resources of dl1 + dlbb, both parts get read
+File = 2 parts, AnimationScr + AnimationScrFixups, section v2. Checked on
+all 4834 unique AnimationScr resources of DL1 + Bad Blood, both parts get read
 to the last byte.
 
 
@@ -21,7 +21,7 @@ to the last byte.
   00  uint32  nameOffset    into strings[]
   04  uint32  packValue     same in every record of every AnimationScr of
                             one rpack (516 menu_lvl_new, 413 / 467 slums,
-                            588 common_anims). written by the pack compiler,
+                            588 common_anims). Written by the pack compiler,
                             nothing inside the part uses it
   08  uint32  reserved0     0
   0C  uint32  reserved1     0
@@ -32,19 +32,19 @@ to the last byte.
   20  float   endFrame      0 = whole animation
   24  float   reserved2     0.0
   28  uint64  keysPtr       0 on disk, runtime pointer to the record's first
-                            key. keys go in record order: record 0 owns
+                            key. Keys go in record order: record 0 owns
                             keys[0..keyCount0-1] and so on
   30  uint32  keyCount
   34  uint32  scriptValue   constant per resource: 0x7FF9, 0x5C, 0x8F, 0x94
                             or 0
 
-the ANM2 resource (0x40) played by record i = AnimationScrFixups.animRefs[i]
+The ANM2 resource (0x40) played by record i = AnimationScrFixups.animRefs[i]
 (often the same as the record name).
 
   EventKey (12 bytes)
   00  uint16  frame
   02  uint16  tagId         only != 0 on marker keys (eventIndex == -1):
-                            anim tag id (foot step, hit window ...)
+                            anim tag ID (foot step, hit window ...)
   04  int32   eventIndex    into AnimationScrFixups.events[], -1 = marker
   08  uint16  boneIndex     0xFFFF = none, else 0, 1, 2 (side / attach slot)
   0A  uint16  keyFlags      0 or 1
@@ -83,10 +83,10 @@ e.g. anim_slums_door_a, 22 events, one of them:
      v (0.5, 2.0, -0.15), i 1
 
 
-3. small ones
+3. Small ones
 -------------
 
-props usually have N records and no events:
+Props usually have N records and no events:
   AnimationScr       = N records + N names
   AnimationScrFixups = { N, 0, N anim names }
 e.g. keyboard_a: records "keyboardtyping_pose", "keyboardtyping_type",

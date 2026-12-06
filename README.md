@@ -1,35 +1,35 @@
-# chrome engine 6 / dying light formats
+# Chrome Engine 6 / Dying Light formats
 
-notes and 010 editor templates for the file formats of techland's dying
-light games: the `.rpack` resource packs and everything else the installs
+Notes and 010 Editor templates for the file formats of Techland's Dying
+Light games: the `.rpack` resource packs and everything else the installs
 ship (levels, sound, materials, text tables, scripts ...).
 
 ```
-dl/      dying light (2015), the following + dlcs + developer tools
-dlbb/    dying light bad blood (same formats as dl/)
-dl2/     dying light 2 (not started)
+dl/      Dying Light (2015), The Following + DLCs + Developer Tools
+dlbb/    Dying Light Bad Blood (same formats as dl/)
+dl2/     Dying Light 2 (not started)
 ```
 
-inside a game folder every format has its own folder:
+Inside a game folder every format has its own folder:
 
 ```
-rpack/        the RP6L container
-texture/      textures + bitmap data
-mesh/         meshes, fixups, skins, vb/ib, collision, .msh source
+rpack/        The RP6L container
+texture/      Textures + bitmap data
+mesh/         Meshes, fixups, skins, vb/ib, collision, .msh source
 animation/    ANM2 animations
-animscr/      animation scripts
-fx/           fx scripts
-tinyobjects/  foliage / small props geometry
-builderinfo/  compiler resource lists
-level/        level / editor files: map, sobj, light, navmesh, road ...
-sound/        sound banks, lip sync
-material/     material / shader database
-text/         localized string tables
-character/    facial expressions, rig dumps
-ai/           compiled ai data
-misc/         small and standard formats
-scripts/      text script syntaxes, xml variants, quest dsl
+animscr/      Animation scripts
+fx/           Effect scripts
+tinyobjects/  Foliage / small props geometry
+builderinfo/  Compiler resource lists
+level/        Level / editor files: map, sobj, light, navmesh, road ...
+sound/        Sound banks, lip sync
+material/     Material / shader database
+text/         Localized string tables
+character/    Facial expressions, rig dumps
+ai/           Compiled AI data
+misc/         Small and standard formats
+scripts/      Text script syntaxes, XML variants, quest DSL
 ```
 
-each one has a `.txt` with the notes and `.bt` templates where a binary
+Each one has a `.txt` with the notes and `.bt` templates where a binary
 layout is involved.

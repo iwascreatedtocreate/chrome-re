@@ -1,11 +1,11 @@
-level chunk files: .map .exp .bak .ba1 .ba2 .ba3 .object .eds
+Level chunk files: .map .exp .bak .ba1 .ba2 .ba3 .object .eds
 ===============================================================
 
-template: LevelChunks.bt
+Template: LevelChunks.bt
 
-one format, several jobs:
+One format, several jobs:
 
-  .map            editor level (DevTools workshop projects, Template)
+  .map            editor level (dev tools workshop projects, Template)
   .bak .ba1-3     editor's rotating backups of the .map, byte for byte the
                   same format
   .exp            exported level (pak files + workshop), same chunks minus
@@ -14,26 +14,26 @@ one format, several jobs:
   .eds            editor selection (Developer Tools DW/Data/selections),
                   a few objects saved together
 
-the runtime doesn't load these, it loads the compiled level (.sobj,
-.light, .navmesh ... see the other notes). this is the editor side.
+The runtime doesn't load these, it loads the compiled level (.sobj,
+.light, .navmesh ... see the other notes). This is the editor side.
 
-writer is CLevel::SaveChunks and friends in engine_x64_rwdi.dll
-(BeginChunk +0x2bc20, EndChunk +0x2bcd0, object reader +0x2ae00). checked
+Writer is CLevel::SaveChunks and friends in engine_x64_rwdi.dll
+(BeginChunk +0x2bc20, EndChunk +0x2bcd0, object reader +0x2ae00). Checked
 on all 144 files (60 exp, 41 map, 42 backups, 1 object): every file is one
 chunk tree that ends exactly at the file end, every 0x79 property block
 parses to its 0xFF terminator (1354103 blocks).
 
 
-1. chunks
+1. Chunks
 ---------
 
-packed, no alignment at all:
+Packed, no alignment at all:
 
-  uint16  id
+  uint16  ID
   uint32  size      bytes of data, header not counted
   data[size]
 
-containers just hold more chunks in their data. which ids are containers
+Containers just hold more chunks in their data. Which IDs are containers
 isn't stored anywhere, you have to know them:
 
   0x0000  root (the level), the file is one of these
@@ -43,13 +43,13 @@ isn't stored anywhere, you have to know them:
   0x0008  trees
   0x0032 0x0034 0x004C   movie data blocks (inside 0x78)
 
-strings are always  uint16 length + chars, no NUL.
+Strings are always  uint16 length + chars, no NUL.
 
 
 1.1 .eds wrapper
 
 .eds doesn't start with a 0x0000 root, it has its own top level (same
-chunk header, different ids, checked on all 1154 files):
+chunk header, different IDs, checked on all 1154 files):
 
   0x0002  string    selection name, "fx_ashes_burning_a#00002"
   0x00E4  uint32    version (18..30, 30 in most)
@@ -61,10 +61,10 @@ chunk header, different ids, checked on all 1154 files):
   0x0005  1         end, value 1 (21 files have 0)
 
 
-2. level (root 0x0000)
+2. Level (root 0x0000)
 ----------------------
 
-children in this order (from SaveChunks, ids that a file doesn't need are
+Children in this order (from SaveChunks, IDs that a file doesn't need are
 just skipped):
 
   0x0077  string      class, "LevelDI"
@@ -92,11 +92,11 @@ just skipped):
   0x0136              CGSObject data
   0x0139              env probes
 
-the log strings next to each BeginChunk in SaveChunks are where these names
+The log strings next to each BeginChunk in SaveChunks are where these names
 come from.
 
 
-3. object (0x0076 / 0x0078 / inside 0x007A)
+3. Object (0x0076 / 0x0078 / inside 0x007A)
 -------------------------------------------
 
   0x0077  string     class name: "ModelObject", "LightObject", "SpawnPoint",
@@ -113,19 +113,19 @@ come from.
   0x00BE  8          uint32 mode, uint32 flags (CControlObject)
   0x0089  var        editor comment (CControlObject)
   0x013A  uint32     0 (CControlObject)
-  0x0014  uint32     object id
-  0x007D  uint64     persistent id, skipped when -1
+  0x0014  uint32     object ID
+  0x007D  uint64     persistent ID, skipped when -1
   0x0016  string     object name ("" mostly)
   0x00A7  string     second name string, only written when not empty
   0x0079  props      property block (sec. 4)
-  0x007C  uint32     parent object id, 0xFFFFFFFF = none
+  0x007C  uint32     parent object ID, 0xFFFFFFFF = none
   0x007A  container  child objects
 
 
 4. 0x0079 property block
 ------------------------
 
-self describing, this is where most gameplay settings live
+Self describing, this is where most gameplay settings live
 (MeshName, SkinName, m_EnemyPreset, m_NpcAttractAnim, ...):
 
   repeat:
@@ -148,7 +148,7 @@ self describing, this is where most gameplay settings live
   0x0C  string (uint16 len + chars)
   0x0D  float2
   0x0E  float3 (positions, colors: EditorMeshColor)
-  0x11  object reference, uint32 id, 0xFFFFFFFF = none
+  0x11  object reference, uint32 ID, 0xFFFFFFFF = none
   0x14  enum, uint32
   0x15  flags, uint32
   0x16  object reference array: uint32 count + uint32 ids[count]
@@ -159,15 +159,15 @@ self describing, this is where most gameplay settings live
   0x26  float3 array: uint32 count + float3[count]   (m_Points)
   0x28  byte array: uint32 count + bytes             (m_Faces)
 
-1431 different (type, name) pairs show up in the shipped files. the top
+1431 different (type, name) pairs show up in the shipped files. The top
 ones: MeshName, SkinName, m_QEnableState, EditorMeshName,
 m_LEnableState, EditorMeshColor, m_BlockVehicle, EditorMeshAlpha.
 
-todo: 0x1A / 0x1F vs 0x0C - same bytes, different editor widget. no
+todo: 0x1A / 0x1F vs 0x0C - same bytes, different editor widget. No
 difference on disk.
 
 
-5. class specific chunks
+5. Class specific chunks
 ------------------------
 
   ModelObject (writer +0x1694f5):
@@ -195,15 +195,15 @@ difference on disk.
   lofter 0x00C0, 0x012D (surface), 0x00F4, 0x00F6.
 
 todo: payload layout of the movie track chunks, terrain v.2, roads,
-shapes, lofter and decal chunks. ids, parents and sizes are known and
+shapes, lofter and decal chunks. IDs, parents and sizes are known and
 listed in the table below, the field by field layout of those payloads
 isn't done yet.
 
 
-6. all ids seen
+6. All IDs seen
 ---------------
 
-  id    parent(s)    size        count
+  ID    parent(s)    size        count
   0000  file         var         968 (143 roots, the rest are empty 0x0000
                                  markers inside other data)
   0002  0            32          169

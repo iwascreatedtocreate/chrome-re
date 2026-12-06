@@ -1,7 +1,7 @@
-# dying light 2
+# Dying Light 2
 
-nothing here yet.
+Nothing here yet.
 
-will use the same layout as `../dl` (`rpack/`, `texture/`, `mesh/`, ...).
-don't assume the dl1 notes still hold, check the header version and the
+Will use the same layout as `../dl` (`rpack/`, `texture/`, `mesh/`, ...).
+Don't assume the DL1 notes still hold, check the header version and the
 per-section type versions first (`../dl/rpack/RP6L_container.txt`).

@@ -1,24 +1,24 @@
-.sobj - simple objects (static level props, runtime)
+.sobj - Simple objects (static level props, runtime)
 ====================================================
 
-template: Sobj.bt
+Template: Sobj.bt
 
-the compiled list of static mesh instances of a level ("simple objects"):
+The compiled list of static mesh instances of a level ("simple objects"):
 which meshes, where, and the culling data. CLevel::Load opens
 <level>.sobj, reader is SObj::CSimpleObjects::Load in engine_x64_rwdi.dll
-(+0x5788e0). in the shipped game they sit in the Data*.pak files under
+(+0x5788e0). In the shipped game they sit in the Data*.pak files under
 data/maps/<level>/, plus the workshop / Template folders.
 
-the reader takes "SO18" and "SO16". there's one "SO15" file
+The reader takes "SO18" and "SO16". There's one "SO15" file
 (Data2.pak menu_player.sobj) that it would refuse, leftover.
 
-checked on all 59 SO18 files: header, mesh records and all five arrays
+Checked on all 59 SO18 files: header, mesh records and all five arrays
 add up exactly to the file size.
 
-little endian, strings are uint16 length + chars (no NUL).
+Little endian, strings are uint16 length + chars (no NUL).
 
 
-1. header (0x58 bytes for SO18)
+1. Header (0x58 bytes for SO18)
 -------------------------------
 
   00  char[4]   magic          "SO18" (the reader byte swaps and compares
@@ -41,11 +41,11 @@ little endian, strings are uint16 length + chars (no NUL).
 SO16 has 8 extra bytes after the offsets and 8 more after the three counts
 (read and dropped), plus 0x84 extra bytes per mesh record (sec. 2).
 
-mesh records start right after the header and end exactly at
+Mesh records start right after the header and end exactly at
 instancesOffset.
 
 
-2. mesh records (meshCount, variable size)
+2. Mesh records (meshCount, variable size)
 ------------------------------------------
 
   string   mesh       "antenna_d.msh"
@@ -59,11 +59,11 @@ instancesOffset.
   (SO16 only: uint32 + 0x80 bytes here)
   uint16   f          0..18, same range as the mesh materialOrder values
 
-todo: a / b / c / f meaning. the reader feeds them to the mesh / skin
+todo: a / b / c / f meaning. The reader feeds them to the mesh / skin
 setup, nothing shipped makes them obvious.
 
 
-3. instances (instanceCount x 48)
+3. Instances (instanceCount x 48)
 ---------------------------------
 
   00  float[3]  position
@@ -72,12 +72,12 @@ setup, nothing shipped makes them obvious.
                                169152 checked has length 1)
   20  uint32    meshAndFlags   high 16 bits: mesh record index, low 16:
                                flags (0x06F7 common)
-  24  uint32    color0         tint rgba (0xFF808080 = neutral)
+  24  uint32    color0         tint RGBA (0xFF808080 = neutral)
   28  uint32    color1         second tint (0 / 0x00FFFFFF)
   2C  uint32    runtime        0, the reader zeroes it anyway
 
 
-4. groups (groupCount x 32)
+4. Groups (groupCount x 32)
 ---------------------------
 
   00  float[3]  position       same points as the node array (sec. 6)
@@ -87,25 +87,25 @@ setup, nothing shipped makes them obvious.
   18  uint32    0
   1C  float     distanceSq     3.6e7 (= 6000^2), 1e6 (1000^2)
 
-the reader adds a constant to the float at +0x1C after loading.
+The reader adds a constant to the float at +0x1C after loading.
 
-todo: the packed fields. structure and count check out, meaning doesn't
+todo: the packed fields. Structure and count check out, meaning doesn't
 yet.
 
 
-5. mesh bounds (meshCount x 48), one per mesh record
+5. Mesh bounds (meshCount x 48), one per mesh record
 ----------------------------------------------------
 
   00  float[3]  center
   0C  float     radius
   10  float[3]  extent
   1C  float     maxDistanceSq   squared draw distance (3.6e7, 1e6)
-  20  float[3]  lodDistanceSq   squared lod switch distances (3600 / 8100 /
+  20  float[3]  lodDistanceSq   squared LOD switch distances (3600 / 8100 /
                                 14400 = 60 / 90 / 120 m)
   2C  uint32    index           high 16 bits = own index, low 16 flags
 
 
-6. nodes (sum(nodeCounts) x 32, four arrays back to back)
+6. Nodes (sum(nodeCounts) x 32, four arrays back to back)
 ---------------------------------------------------------
 
   00  float[3]  position
@@ -113,12 +113,12 @@ yet.
   18  uint32    count / index
   1C  uint32    0
 
-each of the four arrays has nodeCounts[i] entries (example level:
-135, 0, 1, 19). spatial culling structure. which of the four is which
+Each of the four arrays has nodeCounts[i] entries (example level:
+135, 0, 1, 19). Spatial culling structure. Which of the four is which
 level / kind isn't named.
 
 
-7. instance bounds (instanceCount x 36)
+7. Instance bounds (instanceCount x 36)
 ---------------------------------------
 
   00  float[3]  center
@@ -127,4 +127,4 @@ level / kind isn't named.
   1C  uint32    value
   20  uint32    instance        low 19 bits (reader masks 0x7FFFF)
 
-not in the same order as sec. 3, sorted for the culling pass.
+Not in the same order as sec. 3, sorted for the culling pass.

@@ -1,16 +1,16 @@
-.to - tiny object placement / density maps
+.to - Tiny object placement / density maps
 ==========================================
 
-template: TinyObjectsPlacement.bt
+Template: TinyObjectsPlacement.bt
 
 <level>_foliage_<type>.to: where a tiny object type (grass, trash, stones,
-underwater plants ...) gets scattered. the geometry itself is the
-TinyObjects resource in the rpack (../tinyobjects). the engine side is
+underwater plants ...) gets scattered. The geometry itself is the
+TinyObjects resource in the rpack (../tinyobjects). The engine side is
 CTOLayer in engine_x64_rwdi.dll (file opened at +0x4d1f24).
 
-checked on all 210 files, every one parses to the exact end.
+Checked on all 210 files, every one parses to the exact end.
 
-little endian.
+Little endian.
 
   uint8   version     1
   uint8   bits        bits per sample: 8, 4 or 2
@@ -27,8 +27,8 @@ little endian.
       byte  samples[128 * bits]   32 x 32 samples, `bits` bits each,
                                   packed
 
-an 8 byte file (cellCount 0) is a layer with nothing placed.
+An 8 byte file (cellCount 0) is a layer with nothing placed.
 
 todo: what a noData cell stands for (fully covered or empty), and the
-exact bit order inside a byte. the sampler at +0x4cb9c0 shifts bytes
+exact bit order inside a byte. The sampler at +0x4cb9c0 shifts bytes
 right by the sample's bit offset, so it's low bits first most likely.

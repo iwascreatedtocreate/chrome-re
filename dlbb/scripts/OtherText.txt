@@ -1,32 +1,32 @@
-other text formats
+Other text formats
 ==================
 
-no templates.
+No templates.
 
 
-xml based
+XML based
 ---------
 
-  .xml          plain xml (4462 in the paks: levels, ui, sound, gui
+  .xml          plain XML (4462 in the paks: levels, UI, sound, gui
                 layouts ...)
-  .xui          XuiCanvas xml (<XuiCanvas version="000c">), the xbox ui
-                layout format, 370 in the paks + menus in DevTools
-  .fdp          FMOD Designer project xml (<project><name>...</name>
+  .xui          XuiCanvas XML (<XuiCanvas version="000c">), the Xbox UI
+                layout format, 370 in the paks + menus in dev tools
+  .fdp          FMOD Designer project XML (<project><name>...</name>
                 <guid>...), the sound banks' source
-  .gameconfig   xbox live submission (XLAST) xml, utf-16
+  .gameconfig   Xbox Live submission (XLAST) XML, UTF-16
   .dmt          material description, xml-ish without an <?xml?> line:
                 <MaterialData><TemplateData><template>standard</template>
                 <dif_0_tex>"x.dds"</dif_0_tex> ...
   .bck          cached copies of .dmt in DW/out/cache/dmt, same thing
   .pxsl         quest definitions (see below), starts with a <<<?xml?>>>
-                line but isn't xml
+                line but isn't XML
 
 
-quest dsl: .pxsl .edf .template
+Quest DSL: .pxsl .edf .template
 -------------------------------
 
-DevTools quests (DW/Data/Quests, workshop data/quests), compiled by
-QuestCompilerConsole. line based:
+dev tools quests (DW/Data/Quests, workshop data/quests), compiled by
+QuestCompilerConsole. Line based:
 
   <<<?xml version="1.0"?>>>
   QuestsDefinitions -level=example
@@ -46,23 +46,23 @@ QuestCompilerConsole. line based:
   .template quest templates with %s placeholders the editor fills in
 
 
-.mis - mission / object export
+.mis - Mission / object export
 ------------------------------
 
-text dump of objects, written next to exports (*.exp.mis, DevTools
+Text dump of objects, written next to exports (*.exp.mis, dev tools
 DW/Data): a class header then key = value lines
 
   FireEmitterDI{FireEmitterDI}
   world_position = <62, 14, -166>
   world_dir = <0, 10, 0>
   local_scale = <1, 1, 10>
-  guid    =    056CEB0D5A6A256D
+  GUID    =    056CEB0D5A6A256D
 
-  vectors are <x, y, z>, guid is the 64 bit persistent id (level chunk
+  vectors are <x, y, z>, GUID is the 64 bit persistent ID (level chunk
   0x007D).
 
 
-.chr_pre - character face preset
+.chr_pre - Character face preset
 --------------------------------
 
   Face_Head_Size:0.0
@@ -70,14 +70,14 @@ DW/Data): a class header then key = value lines
   name:value per line, floats.
 
 
-ini style
+INI style
 ---------
 
   .ini .cfg    [section] + key=value, ; or # comments
   games.ini, techniques.ini, EasyAntiCheat localization .cfg
 
 
-plain / misc
+Plain / misc
 ------------
 
   .txt .md .log .version   text

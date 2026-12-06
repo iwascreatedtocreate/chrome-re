@@ -1,13 +1,13 @@
-.light - baked environment light probes ("LMGR")
+.light - Baked environment light probes ("LMGR")
 ================================================
 
-template: Light.bt
+Template: Light.bt
 
-<level>N.light (N = 0, 1, ...), opened by CLevel::Load ("%i.light"). writer
-in engine_x64_rwdi.dll around +0x4dfced. checked on all 197 files: header
+<level>N.light (N = 0, 1, ...), opened by CLevel::Load ("%i.light"). Writer
+in engine_x64_rwdi.dll around +0x4dfced. Checked on all 197 files: header
 size matches, every chunk lines up to the exact end.
 
-little endian.
+Little endian.
 
   char[4]  magic      "LMGR"
   uint32   version    3
@@ -18,8 +18,8 @@ little endian.
     uint32   size     data bytes
     data[size]
 
-chunks in order: ELog, EINf, EIDs, then one ENVd per probe set (3-6).
-the writer also knows a "sLIs" chunk, never present in shipped files.
+Chunks in order: ELog, EINf, EIDs, then one ENVd per probe set (3-6).
+The writer also knows a "sLIs" chunk, never present in shipped files.
 
 
 ELog (v1) - who baked it
@@ -37,7 +37,7 @@ EINf (v1, 8 bytes)
 EIDs (v1)
 
   uint32  count
-  count x { uint64 id, uint32 value }    12 bytes each
+  count x { uint64 ID, uint32 value }    12 bytes each
 
 ENVd (v3)
 

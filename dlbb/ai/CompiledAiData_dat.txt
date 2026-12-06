@@ -1,26 +1,26 @@
-compiled ai data: data/ai/**/*.dat
+Compiled AI data: data/ai/**/*.dat
 ==================================
 
-no template.
+No template.
 
   data/ai/attractors/*_attractor.dat     1603 (807 unique)
   data/ai/human/*_data_custom_preset_*.dat
   data/ai/zombie/*_data_custom_preset_*.dat
   data/ai/infected/*_data_custom_preset_*.dat   326 together
 
-every .dat sits next to a .scr with the same base name. the .scr is the
+Every .dat sits next to a .scr with the same base name. The .scr is the
 source (readable text, see ../scripts/Scripts.txt), the .dat is what the
 game's script compiler made out of it: the same values packed as raw
 binary in declaration order, no names, no type tags. gamedll_x64_rwdi.dll
 builds the "<name>_attractor.scr" path (+0x1cfd8b) and goes through its
 generic script / data loader.
 
-what you can see in an attractor .dat:
+What you can see in an attractor .dat:
 
   float   -0.1, -0.25, 0.6, 0, 0, 1, 0    the slot defaults
   uint8 / uint16 / uint32 / float fields packed with no padding
   a 0xFFFFFFFF marker and runs of 1 / 0 bytes for the bool switches
 
-todo: field by field layout. it follows the order of the commands in
+todo: field by field layout. It follows the order of the commands in
 the .scr (Slot(...), AiTypeDataSet(...), Data(...)), so read the .scr
-instead. the .dat only exists so the game doesn't have to parse text.
+instead. The .dat only exists so the game doesn't have to parse text.

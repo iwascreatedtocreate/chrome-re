@@ -1,34 +1,34 @@
-skins (EResType 0x12), part 2 of every mesh
+Skins (EResType 0x12), part 2 of every mesh
 ============================================
 
-template: Skin.bt
+Template: Skin.bt
 
-a "skin" is a named variant of a mesh: which elements are visible, which
+A "skin" is a named variant of a mesh: which elements are visible, which
 material goes in which slot, two tint colors, plus some extra mesh ops.
-source is the mesh's .skn text file (Skin(), Replace(), ReplaceSurface(),
+Source is the mesh's .skn text file (Skin(), Replace(), ReplaceSurface(),
 Hide(), Show(), HideAll(), ShowAll(), Color()/ColorI()/ColorIA()/
 ColorAlpha(), ColorPreset(), Randomized(), FilterInEditor(), NodePos(),
 GroupPos() ...). ResPackCompiler turns it into the binary below (SkinMgr.cpp,
-engine+0x7e3f60 in the dev tools build). identical sub arrays get deduped,
+engine+0x7e3f60 in the dev tools build). Identical sub arrays get deduped,
 so several skins can point at the same bytes.
 
-section v8, memory pool 1. parts can be aliases (part flag 0x10) since
+Section v8, memory pool 1. Parts can be aliases (part flag 0x10) since
 identical skins of different meshes are shared.
 
-checked on all 107594 skin records of dl1 + dlbb: this layout covers every
+Checked on all 107594 skin records of DL1 + Bad Blood: this layout covers every
 byte of every Skin part, except up to 8 trailing zero bytes of padding on
 16 parts (see the u8 count note at the end).
 
-offsets inside a record are from the START OF THAT RECORD. 0 = not there.
+Offsets inside a record are from the START OF THAT RECORD. 0 = not there.
 
 
-1. header
+1. Header
 ---------
 
   00  uint32  skinCount
   04  uint32  recordsOffset    always 8
   08  SkinRecord records[skinCount]   0x30 each
-  ..  data pool: 8 byte values, uint16 / uint32 / 12 byte arrays, strings
+  ..  Data pool: 8 byte values, uint16 / uint32 / 12 byte arrays, strings
 
 
 2. SkinRecord (0x30)
@@ -36,7 +36,7 @@ offsets inside a record are from the START OF THAT RECORD. 0 = not there.
 
   00  uint32  nameOffset           "Default", "no_pave". 0 when the source
                                    name started with '?'
-  04  uint32  groupMaskOffset      -> uint64 mask, always there. groups /
+  04  uint32  groupMaskOffset      -> uint64 mask, always there. Groups /
                                    tags the engine uses for random skin
                                    picks (Randomized, Tags). 0 for most
   08  uint32  string2Offset        second string, 0 everywhere
@@ -58,14 +58,14 @@ offsets inside a record are from the START OF THAT RECORD. 0 = not there.
   28  uint32  nodeEntryOffset      -> uint8[4][nodeEntryCount]
   2C  uint32  meshOpOffset         -> MeshOp[meshOpCount]
 
-count == 0 <=> offset == 0 for all four lists. one exception in the whole
+Count == 0 <=> offset == 0 for all four lists. One exception in the whole
 game: a record whose remap count wrapped to 0.
 
 
-3. flags (+0x18)
+3. Flags (+0x18)
 ----------------
 
-set by the .skn parser:
+Set by the .skn parser:
   0x0001  ShowAll()
   0x0002  HideAll()
   0x0004  FilterInEditor()
@@ -80,12 +80,12 @@ set by the .skn parser:
   0x0800  color[1] alpha set
   0x1000-0x8000  never set
 
-how often (all records): 0x80 50372, 0x40 44812, 0x04 33121, 0x01 21586,
+How often (all records): 0x80 50372, 0x40 44812, 0x04 33121, 0x01 21586,
 0x02 12657, 0x100 9547, 0x200 7986, 0x400 6312, 0x08 33, 0x800 10.
-common values: 0x81 0x44 0xC4 0xC2 0x381 0x2C2 0x444
+Common values: 0x81 0x44 0xC4 0xC2 0x381 0x2C2 0x444
 
 
-4. lists
+4. Lists
 --------
 
 MaterialRemap (4 bytes):
@@ -104,7 +104,7 @@ elementList (uint16):
               opposite visibility of the skin's default (hide/show list)
 
 nodeEntry (uint8[4]): a,b <= 0x12, c,d mostly 0 (12 12 00 00,
-  00 0A 00 00, 11 11 00 00). comes from the skin's 6 byte NodePos/GroupPos
+  00 0A 00 00, 11 11 00 00). Comes from the skin's 6 byte NodePos/GroupPos
   style list, the compiler keeps 4 of the 6 bytes.
 
 MeshOp (12 bytes):
@@ -120,11 +120,11 @@ MeshOp (12 bytes):
   looks like ReplaceSurface() style stuff.
 
 
-5. gotcha: 8 bit counts
+5. Gotcha: 8 bit counts
 -----------------------
 
-the compiler writes the four counts as bytes (mov byte ptr). 16 meshes in
+The compiler writes the four counts as bytes (mov byte ptr). 16 meshes in
 wasteland_PC.rpack (wasteland_buildterrain_*) have more than 255 remap
-entries. the full array is there (e.g. 267 entries) but the count byte says
-267 & 0xFF = 11. for those use
+entries. The full array is there (e.g. 267 entries) but the count byte says
+267 & 0xFF = 11. For those use
 (offset of the next data block - materialRemapOffset) / 4.
