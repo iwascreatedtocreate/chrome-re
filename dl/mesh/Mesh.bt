@@ -72,7 +72,7 @@ typedef struct {
     uint32 vertexCount;
     uint32 indexOffset;        // bytes into IndexData
     uint16 partCount;
-    uint16 surfaceValue32;
+    uint16 declIndex;        // index into root.vertexDecls
     local int64 back = FTell();
     if (partIndexCounts) { FSeek(partIndexCounts - 1); uint32 indexCounts[partCount]; }
     FSeek(back);
@@ -138,7 +138,7 @@ struct {
     Ptr    collision2;
     uint64 reserved0;
     Ptr    animScript;
-    Ptr    vertexDecl;
+    Ptr    vertexDecls;      // array, count is in MeshFixups (type 18 block)
     Ptr    lodDistances;
     int32  reserved1;        // -1
     uint32 elementCount;
@@ -152,7 +152,21 @@ struct {
 
 if (root.name)       PStr meshName(root.name);
 if (root.animScript) PStr animScriptName(root.animScript);
-if (root.vertexDecl)    { FSeek(root.vertexDecl - 1);    VertexDecl vertexDecl; }
+// the decl count only lives in MeshFixups, so take decls while they look like one (1..3 shipped).
+// todo: heuristic, not run in 010 yet
+local int declCount = 0;
+local uint32 declN;
+if (root.vertexDecls) {
+    while (declCount < 3) {
+        FSeek(root.vertexDecls - 1 + declCount * 16);
+        if (ReadUInt64(FTell()) == 0 || ReadUInt(FTell() + 12) != 0) break;
+        declN = ReadUInt(FTell() + 8);
+        if (declN < 1 || declN > 16) break;
+        declCount++;
+    }
+    FSeek(root.vertexDecls - 1);
+    VertexDecl vertexDecls[declCount] <optimize=false>;
+}
 if (root.materials)     { FSeek(root.materials - 1);     MaterialTable materials; }
 if (root.materialOrder) { FSeek(root.materialOrder - 1); uint32 materialOrder[root.materialOrderCount]; }
 if (root.lodDistances)  { FSeek(root.lodDistances - 1);  float lodDistances[4]; }

@@ -1,7 +1,7 @@
 .mp - Compiled material / shader database ("ABDM")
 ===================================================
 
-Template: MaterialDB_mp.bt
+Template: MaterialDB_mp.bt (directory + row index of every table)
 
 DW/Data/optimized_dx11.mp (shipped game, DL1 + Bad Blood),
 DevTools/DW/Data/global_dx11.mp and per workshop project
@@ -22,6 +22,11 @@ Four flavours:
 
 Little endian.
 
+Everything from sec. 3 on was checked on the two shipped optimized_dx11.mp
+files. Parts of the record layouts were first worked out in the Dying
+Light Dumping Tools (MP_Catalog, ShaderDataflow, ShaderEval); the names in
+brackets point there. They were all checked again against the files.
+
 
 1. Header + table directory
 ---------------------------
@@ -38,18 +43,286 @@ Little endian.
                         "materials", "expressions", "exp_fixups",
                         "templates_0000" / "_0001" / "_0005" / "_0008" /
                         "_0201" / "_0205" / "_0408", "debug", "references"
-    uint32  count       records in the table
+    uint32  count       rows in the table's index
     uint32  count2      == count everywhere
-    uint32  offset      absolute
+    uint32  indexOffset absolute, -> IndexRow[count]
     uint32  zero
 
 The templates_XXXX suffix is a 4 digit hex shader feature mask.
 
-Tables are not fixed record arrays (size / count isn't a whole number for
-most of them). The ones that are: materials 16 bytes, pass_states 24/32,
-templates_* 144/208 in the small files. The version 14 input_attributes
-table starts with an index of { uint32 hash, uint32 offset, uint32 count,
-uint32 size } entries.
 
-todo: record layouts of every table. The directory is solid, the
-contents are a whole material system on their own and not decoded yet.
+2. Table index
+--------------
+
+Every table is a keyed blob store. indexOffset points at its index, not at
+the data:
+
+  IndexRow (16 bytes)
+    uint32  key         32 bit hash of the record's name
+    uint32  offset      absolute file offset of the blob
+    uint32  size        bytes used
+    uint32  allocSize   == size, except one Bad Blood input_attributes row
+                        (12 used, 16 allocated)
+
+The blobs sit back to back (offset + allocSize = next row's offset) and the
+last one ends exactly at indexOffset, so the data of a table is right in
+front of its index. Holds for all 16 tables of both optimized files.
+
+Rows in DL1 optimized_dx11.mp:
+  templates_0000 7633   strings 42295     shaders_t 5669   hl_shaders 6370
+  expressions 9321      exp_fixups 9321   materials 25900  input_attributes 65
+  blend_states 102      pass_states 37    templates_0008 10027
+  templates_0201 377    templates_0001 2424  templates_0005 326
+  templates_0408 60     templates_0205 2
+
+todo: the string hash. Keys are only ever compared, so a reader can map
+names through the strings table without knowing it.
+
+
+3. strings
+----------
+
+Blob = NUL terminated name: *.mat, *.dds, sampler names (s_dif_0,
+s_nrm_0 ...), shader parameter names. Key = the hash every other table uses
+for that name.
+
+.dds names keep the source case ("PalmA_trunk.dds"), the texture resources
+in the rpacks are lower case. Lower case them before the lookup.
+
+
+4. materials
+------------
+
+Key = hash of the .mat name. Blob, uint32 words:
+
+  0   name key (== row key)
+  1   0
+  2   template key, in one or more templates_* tables
+  3   1
+  4   recordCount << 16 | blockCount
+  5   0x000A0004 style flags
+  6   blockCount pairs [0x10000000, 0]
+  6 + 2*blockCount
+      recordCount records of 3 words: [flags][texture name key][1]
+
+Records start at word 6 + 2*blockCount, not at a fixed word 8: that only
+holds for blockCount 1 (barbed_wire_a.mat has 3, its records start at word
+12). Record flags byte 2 (0x83..0x85) is a texture format class, not a
+role. Which sampler a record feeds comes from the shader (sec. 6).
+
+A material name that isn't in this table gets a clone of default.mat
+(CMaterialMgr::CloneDefaultMaterial). default.mat has no techniques, so it
+draws nothing. todo: both from the Dumping Tools' notes, not checked in the
+engine here. old_town: 30 of its 1927 mesh materials aren't in the db.
+
+
+5. Templates and techniques
+---------------------------
+
+  template
+    byte 18      techniqueCount
+    28  uint32   techniqueTable, relative to +28
+    (rest not mapped)
+
+  technique (96 bytes, techniqueCount back to back)
+    00  uint8    class          below
+    02  uint8    constantCount  material register entries, sec. 8
+    10  uint32   pass state key   -> pass_states
+    18  uint32   blend state key  -> blend_states
+    30  uint32[] shader keys      -> hl_shaders, at +48 + 8k (k < 6),
+                                  0 / not found = unused
+
+Checked on all 43236 technique records of DL1: every pass, blend and
+shader key resolves [MP_Catalog].
+
+Classes (counts are solid, names come from what the passes write and
+which materials use them):
+  0x03  shadow depth      11984
+  0x08  g-buffer          17556
+  0x1D  g-buffer           4461
+  0x0B  overlay (forward)
+  0x22  g-buffer decal
+  0x23  highlight
+  0x32  emissive
+  plus a long tail.
+
+The colour pass of a material is its first technique that isn't 0x03,
+0x23 or 0x32 and has a pixel shader. Take the technique's FIRST pixel
+shader (later ones are other variants).
+
+Shadow only: when every technique of a material is 0x03, it only reaches
+the shadow map. 15 such materials: the 12 shadow_caster*,
+horizon_tree_a_shadow, horizon_tree_b_shadow,
+horizon_billboard_trees_b_shadow.
+
+The same template key can sit in several templates_* tables (shader
+feature variants). Take the variant whose samplers all point at records
+the material has.
+
+
+6. Render states
+----------------
+
+Bit meanings in this section are inferred: they line up with the common
+values and with which materials have them, the engine's decoding of these
+words wasn't read.
+
+blend_states blob = 16 bytes, one uint32 per render target (0..3 of the
+g-buffer). RT0:
+  bits 0-4    source factor        0 zero, 1 one, 2 src colour,
+  bits 10-14  destination factor   4 src alpha, 5 inv src alpha
+  bit 15      set on most blending ones
+  bits 27-30  write mask (0 = no colour written)
+
+  opaque    0x78000021   one, zero
+  alpha     0x78009404   src alpha, inv src alpha
+  additive  0x78008401   one, one
+  multiply  0x78020800   zero, src colour
+
+pass_states blob = 8 bytes, first word:
+  bit 19  depth write (set on ~23k opaque materials, clear on almost every
+          blended one)
+  bit 24  backface culling (clear = two sided, foliage)
+
+Alpha test is NOT a state. A material is cut out when its pixel shader has
+a discard (DXBC opcode 0x0D) that reads the albedo's alpha. Discards on
+another texture's alpha (wind weave, damage masks) don't cut what you
+see. The threshold is in the shader, see sec. 9.
+
+Two sided is also visible in the shader: 2140 colour passes read
+SV_IsFrontFace, which the engine only gives to two sided geometry.
+
+
+7. hl_shaders
+-------------
+
+  00  uint8   samplerCount
+  02  uint8   constantRangeCount
+  08  uint16  samplerTable, relative to +8
+  0A  uint16  constantTable, relative to +10
+  somewhere in the blob: the uint32 key of the shader's DXBC in shaders_t
+
+  sampler entry (16 bytes) [MP_Catalog.ReadSamplers]
+    08  uint32  name key       sampler semantic, -> strings ("s_dif_0")
+    0C  uint32  descriptor
+                  desc & 7 == 1                 a texture (others skip)
+                  (int16)(desc & 0xFFFF) >> 7   material record index
+                                                (sec. 4); negative = an
+                                                engine / global sampler
+                                                (s_env ...)
+                  (desc >> 16) & 0xFF           sampler register s#
+
+  The descriptor byte is the SAMPLER register s#, not the texture
+  register t#. Usually equal, but not always (ve_sedan_a_interior: s1
+  samples t0, the one case looked at). The t# comes from the DXBC: every
+  sample instruction names both its t# and its s#.
+
+  constant range (16 bytes) [MP_Catalog.ReadConstantMap]
+    00  uint32  buffer name key    0xC4E90B93 = cb0
+    04  uint32  0
+    08  uint32  a                  byte offset = (a >> 8) & 0xFFFF
+    0C  uint32  b                  size = b & 0xFFFF, slot = b >> 24
+
+  Slot >= 108 = material register (slot - 108), sec. 8. Slot 0 is the mesh
+  colour (grey 0.5 at rest), other low slots are engine values.
+
+Every technique's samplers index the same material records (s_ems_0 of the
+emissive pass is a record of the material like s_dif_0 of the g-buffer
+pass).
+
+Shaders without an albedo sampler exist: glass
+(ve_bus_a_windows_broken.mat: s_msk_0, s_nrm_0 + global s_env) and props
+that only sample normal + spec (antenna_grip_b.mat). Their colour comes from
+the material registers.
+
+
+8. Material registers (technique constants)
+-------------------------------------------
+
+Right after the technique table come the constant entries of every
+technique in order, technique i has technique[i].constantCount of them
+[MP_Catalog.ReadTechniqueConstants]:
+
+  entry (16 bytes)
+    00  uint32  expression key   -> expressions
+    0C  uint32  slot             >= 108: material register slot - 108
+
+The tables are per technique: the emissive pass's c3 isn't the g-buffer
+pass's c3.
+
+expressions blobs:
+  - 48 bytes with uint32 1 at +16: a constant float4 at +32
+  - the physically based library: names i_pbl_rgh_* / i_pbl_spc_* only.
+    Value = (rgh / 255, 0, spc / 255 * 0.36 (0.36 without spc), last leaf).
+    todo: the formula is from the Dumping Tools, only the defaults below
+    were checked.
+    Defaults from data/scripts/varlist_main.scr:
+      rgh metal 64, glassy 6, plastic 124, matte 246
+      spc glassy 130, plastic 140, matte 122
+    The last leaf is 1 or the alpha test reference
+    (ot_flowerbed_flowers_c: 64/255).
+  - f_pp_hdr_intensity_emissive alone: 12 (varlist default)
+  - anything else is a node tree: the root's x y z w children are pointers
+    at +32 +40 +48 +56 (offset + 1, 8 aligned). A leaf holds a float at
+    +32, a selector points at +32 with a component <= 3 at +40, a varlist
+    variable has 0x02 at +68 and its name behind the +40 pointer. A node
+    with two children is an operator whose kind isn't stored where we
+    looked; those are run time effects (wind, motion blur), 0 at rest
+    [MP_Catalog.TryEvalComponents].
+
+todo: exp_fixups (same count as expressions, presumably the pointer
+fixups of the trees) and the operator kinds.
+
+
+9. Getting the albedo and the alpha reference out of the shader
+---------------------------------------------------------------
+
+Not part of the format: this is how openchrome / the Dumping Tools pick
+the colour, a heuristic on top of the shaders. Known wrong in places
+(todo: the police skin of ve_sedan_a loses its livery with it).
+
+Sampler names don't say which texture ends up as the colour. Follow the
+colour pass's DXBC instead [ShaderDataflow]: give every register lane the
+set of texture channels (t# x 4 + channel) and "pixel input" it was
+computed from, then look at the outputs.
+
+  g-buffer (o1 written, class not 0x0B):
+    a texture reaching o1.rgb             = the albedo
+    only vertex data reaching o1          = vertex / mesh colour
+    o1 constant (0)                       = a metal, the texture reaching
+                                            o0.rgb (F0) is what you see
+  forward / overlay: o0.
+
+Several textures can reach o1. Prefer, in this order: s_dif_0, s_clr,
+s_clr_0, s_dif, s_det_clr_0 (a detail layer reaches o1 too but isn't the
+base). Run time layers never count: s_blood_grd, s_damage_msk,
+s_cutting_msk, s_ice_msk, s_ice_nrm, s_skn_msk, s_weave, s_weave_msk.
+
+No texture at all: run the pass [ShaderEval]. Pixel inputs 0, every
+texture white, cb0 filled from the constant map (sec. 7) with the material
+registers (sec. 8), other buffers 0. o1.rgb is the colour (o0.rgb for a
+metal, whose o1 comes out black). old_town: 17 materials get their colour
+this way.
+
+Alpha reference: run the same pass with the albedo's alpha swept and binary
+search where the discard flips. old_town: 202 cut-out materials, 189
+of them with a plain lower cut (discarded at alpha 0, kept at 1) that
+this measures. The other 13 don't flip that way.
+
+
+10. old_town, all together
+--------------------------
+
+Output of openchrome's oc_meshstat with the sec. 9 heuristic, not counts
+from the game. Only "in the db", "bound", "shadow only" and the blend /
+depth / cull numbers come straight from the file.
+
+1927 mesh materials: 1897 in the db, 1896 bound to a template, 1846 with
+an albedo, 173 metals, 17 shader colours, 28 without any albedo
+sampler (glass, lamps, emissive window plugs), 5 shadow only, 2 whose
+textures aren't shipped, plus null.mat. 202 alpha tested, 235 two sided,
+151 without depth write. Blend: opaque 1782, alpha 107, additive 6,
+multiply 32.
+
+todo: what the 0x0B overlay, 0x22 decal and 0x32 emissive passes do with
+their outputs, input_attributes, the template bytes outside 18 / 28.

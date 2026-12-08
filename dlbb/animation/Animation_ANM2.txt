@@ -9,10 +9,10 @@ One file = one part = one .anm2. Section v2.
 Layout and codec come from the engine (dev tools engine_x64_rwdi.dll:
 AnimCore::Anm2::Header_Version0/1, endian swap +0xe2ca0 / +0xe35b0, frame
 cursor +0xe3490, pose decoder +0xd6870, block decoder +0xd7b30, bit
-unpackers +0xd6550 / +0xd6700). Checked on all 25769 animations of DL1 +
+unpackers +0xd6550 / +0xd6700). Checked on all 27075 animations of DL1 +
 Bad Blood: every block gets eaten to the exact byte, const/animated channel
-counts match, rotation |xyz| <= 1, scale is 1.0 and the last row of each
-block == first row of the next one.
+counts match, rotation |p| <= 1 (except the dead bone in sec. 6) and the last
+row of each block == first row of the next one.
 
 File has to be 16 byte aligned in memory (engine checks). Little endian.
 
@@ -23,7 +23,7 @@ File has to be 16 byte aligned in memory (engine checks). Little endian.
   00  char[4]  magic     "ANM2"
   04  uint16   version   42 (0x2A). Byte swapped = big endian file
   06  uint16   layout    0 = Header_Version0, 1 = Header_Version1
-                         (919 files layout 0, 24850 layout 1)
+                         (966 files layout 0, 26109 layout 1)
 
 
 2. Layout 0
@@ -34,7 +34,8 @@ File has to be 16 byte aligned in memory (engine checks). Little endian.
   0C  uint16  frameCount2    == frameCount everywhere
   0E  uint16  boneCount
   10  uint16  metadataSize   size of the Metadata block at 0x20
-  12  uint16  value12        41 in all 919 files
+  12  uint16  value12        41 in all 966 files, the bone hash multiplier
+                             (sec. 6)
   14  uint16  chunkCount     64 KB payload chunks
   16  uint16  headerSize     bytes before the payload, unaligned
   18  uint32  fileSize
@@ -165,16 +166,40 @@ between row r and r+1 with the fractional time.
 6. Pose
 -------
 
-  rotation:    quat (x, y, z, w), w = sqrt(max(0, 1 - x*x - y*y - z*z))
+  rotation:    modified Rodrigues parameters p = (x, y, z) = axis * tan(angle/4),
+               NOT quaternion xyz. To a quaternion:
+                 n = x*x + y*y + z*z
+                 q.xyz = 2 * p / (1 + n)
+                 q.w   = (1 - n) / (1 + n)
   translation: (tx, ty, tz)
-  scale:       (sx, sy, sz), constant 1.0 in every shipped anim
+  scale:       (sx, sy, sz)
   local to the parent bone.
 
-Bones are matched by boneHashes[i], a 32 bit hash of the bone name, against
-the skeleton's own hash list.
+Proof for the rotation: m_npc_reset_anim stores the pelvis as
+(-1/3, -1/3, 1/3). As MRP that is exactly the skeleton's bind rotation
+(-0.5, -0.5, 0.5 | 0.5). Read as quaternion xyz with w = sqrt(1 - |xyz|^2)
+it comes out as some other rotation, and the whole body twists. |p| <= 1
+keeps the angle within 180 degrees. Also holds over all clips (only 2 go
+past |p| = 1) and the decoded clips play right on the meshes. The
+engine's own conversion wasn't read, so this rests on that one exact
+match plus how it looks.
 
-todo: the hash function. Tried plain CRC32, CRC32 seeded with the fnv
-offset (the engine's string hash at +0x6958d0), fnv-1/1a and the usual
-variants (lower/upper case, trailing NUL), none of them reproduce the
-values from the mesh bone names. For retargeting, match hashes between
-files that share a skeleton, or go by bone order.
+Scale is 1.0 in most clips, but 4193 clips really animate it (cinematics,
+cameras, props, e.g. cin_demolisher_demolisher_00 goes 0.71..1.4).
+
+Dead bones: ezgi_camping_end_forced_9 has bone 64 at int16 -32768 in all
+9 channels (|p|^2 = 1.29, scale -6.55). Not a usable pose. Guess: a
+"no data" fill. Keeping the bind pose for a bone with |p| > 1 or
+scale <= 0 works.
+
+Bones are matched by boneHashes[i] against the skeleton's own names:
+
+  h = 0
+  for each byte c of the name:  h = h * 41 + c      (uint32, wraps)
+
+Case as written, no terminator, e.g. "bip01" = 0x10F2DC54. Layout 0 even
+stores the 41 at header 0x12. Of the 2765 distinct hashes in all clips, 2007
+match an element name of a shipped mesh. The other 758 have no name to
+check against, probably bones no shipped mesh has (todo: confirm with
+names from the anim scripts or the dev tools). One collision among the
+13622 mesh element names: 0xAF246B3A = "hook_03_" and "hook_046".

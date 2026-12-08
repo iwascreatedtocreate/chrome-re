@@ -54,7 +54,7 @@ if (meshCount) MeshRecord meshes[meshCount];
 typedef struct {
     float  position[3];
     float  scale[3];
-    int16  rotation[4];      // quat / 32767
+    int16  rotation[4];      // quat / 32767, stored inverted: negate xyz before use
     uint16 flags <format=hex>;
     uint16 meshIndex;
     uint32 color0 <format=hex>;
@@ -74,7 +74,7 @@ if (meshCount) struct {
     float  radius;
     float  extent[3];
     float  maxDistanceSq;
-    float  lodDistanceSq[3];
+    float  lodDistanceSq[3]; // [k] = distance^2 where surface k starts, [0] todo
     uint16 flags <format=hex>;
     uint16 index;
 } meshBounds[meshCount];

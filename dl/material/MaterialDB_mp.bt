@@ -8,20 +8,31 @@
 // File Mask: *.mp
 //  ID Bytes: 41 42 44 4D
 //
-// directory only, table contents are still todo. see MaterialDB_mp.txt
+// directory + the row index of every table. record layouts are in
+// MaterialDB_mp.txt (they need key lookups across tables)
 //------------------------------------------------
 LittleEndian();
+
+typedef struct {
+    uint32 key <format=hex>;     // hash of the record's name
+    uint32 offset <format=hex>;  // absolute
+    uint32 size;
+    uint32 allocSize;            // == size, blobs are back to back
+} IndexRow <read=Str("%08Xh @%Xh %u", key, offset, size)>;
 
 typedef struct {
     char   name[32];
     uint32 count;
     uint32 count2;
-    uint32 offset <format=hex>;
+    uint32 indexOffset <format=hex>;   // points at the row index, not the data. data sits right before it
     uint32 zero;
-} Table <read=name>;
+    local int64 back = FTell();
+    if (count) { FSeek(indexOffset); IndexRow rows[count]; }
+    FSeek(back);
+} Table <read=name, optimize=false>;
 
 char   magic[4];
 uint32 version;
 uint32 slotCount;
 uint32 flag;
-Table  tables[slotCount];
+Table  tables[slotCount] <optimize=false>;

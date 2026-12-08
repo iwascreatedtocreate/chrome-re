@@ -76,7 +76,7 @@ them.
   16  var   CollisionBlob       MeshRoot.collision*, MeshElement.collision*
                                 ("Pckd" or "MtgH", see Collision.txt)
   17  4     uint32              MeshRoot.materialOrder
-  18  16    VertexDecl          MeshRoot.vertexDecl
+  18  16    VertexDecl          MeshRoot.vertexDecls (array, sec. 3.8)
   20  16    LodDistances        MeshRoot.lodDistances
   -1  -     raw                 typeTag 0xFFFFFFFF
 
@@ -97,7 +97,9 @@ Names are mine, the engine doesn't give them out.
   48  ptr char  animScript      AnimationScr used with this mesh
                                 ("anims_man_all.scr", "weapon_stick.scr",
                                 "<mesh>.scr")
-  50  ptr       vertexDecl      -> VertexDecl
+  50  ptr       vertexDecls     -> VertexDecl[declCount], an ARRAY. declCount
+                                = count of the type 18 block in MeshFixups
+                                (1..3). SurfaceGeometry.declIndex picks one
   58  ptr       lodDistances    -> LodDistances
   60  int32     reserved1       -1
   64  uint32    elementCount
@@ -117,7 +119,9 @@ materialOrder is a uint32 list with values 0..18, mostly descending
 3.2 MeshElement (type 2, 208 bytes), one hierarchy node
 
   00  float[12]  localMatrix    3x4 row major, rows = [r0 r1 r2 t]
-                                (rotation cols 0-2, translation col 3)
+                                (rotation cols 0-2, translation col 3).
+                                The element's vertices are in this space,
+                                see sec. 5
   30  float[12]  matrix2        second 3x4 (bind / object space)
   60  float[3]   boundsCenter   local AABB center
   6C  float[3]   boundsExtent   half size, always >= 0
@@ -173,7 +177,8 @@ Common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
   28  uint32     vertexCount
   2C  uint32     indexOffset      byte offset of the first index in IndexData
   30  uint16     partCount        == Surface.partCount
-  32  uint16     surfaceValue32   0 (99%), 1 or 2
+  32  uint16     declIndex        which VertexDecl of MeshRoot.vertexDecls
+                                  this surface uses. 0 (99%), 1 or 2
 
 
 3.5 PartBones (type 5, 16 bytes), bone palette of a part
@@ -200,9 +205,11 @@ Common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
 
   MaterialTable
   00  ptr     entries        -> MaterialEntry[materialCount]
-  08  uint16  slotCount      material slots of the mesh. First slotCount
-                             entries are each slot's default, the rest are
-                             alternatives for skins
+  08  uint16  slotCount      material slots of the mesh. The first
+                             slotCount entries are the source file's names
+                             for the slots, the rest are alternatives for
+                             skins. What gets drawn comes from the skins,
+                             see sec. 5
   0A  uint16  materialCount
   0C  uint32  pad
 
@@ -213,7 +220,14 @@ Common values: 0x4702 0x4704 0x4701 0x4700 0x1 0x1201 0x4
   14  uint32    pad          0
 
 
-3.8 VertexDecl (type 18, 16 bytes) + elements (type 9)
+3.8 VertexDecl (type 18, 16 bytes each) + elements (type 9)
+
+MeshRoot.vertexDecls points at declCount of these back to back. Far LODs
+and impostor cards often use another layout than the rest of the mesh (a
+stride 20 tree with a stride 32 LOD card), so read every surface with its
+own SurfaceGeometry.declIndex. Reading all of them with decl 0 turns those
+LODs into streaks. Checked on all 34016 surfaces: with its own decl, every
+surface's vertices fill the space up to the next surface exactly.
 
   00  ptr     elements       -> uint32[elementCount]
   08  uint32  elementCount   4, 6 or 8
@@ -262,8 +276,17 @@ stuff in there (0.0, ~2.0 ...). Just use xyz.
 5. VertexData / IndexData
 -------------------------
 
-VertexData: vertices of all surfaces, stride = sum of decl sizes.
+VertexData: vertices of all surfaces. stride = sum of the element sizes of
+vertexDecls[geometry.declIndex], so it can change from surface to surface.
 Surface s = VertexData[streamOffsets[0] : + vertexCount*stride].
+
+Shipped strides (34016 surfaces): 20 x17332, 32 x8039, 40 x8645.
+
+Vertices are in ELEMENT space, not mesh space. Measured on 874 elements
+with a non identity transform: the vertex bounds match the element's local
+bounds, not the transformed ones. 1065 DL1 meshes have such an element, so
+bake the parent chain of localMatrix into positions and normals. Skinned
+elements are identity in every shipped mesh.
 
 IndexData: uint16, relative to the surface's first vertex (< vertexCount).
 3 surfaces in the whole game break that and 9 point past the end of
@@ -273,24 +296,37 @@ Surface s starts at byte indexOffset, part k at
 indexOffset + 2 * sum(partIndexCounts[0..k-1]), partIndexCounts[k] indices.
 indexOffset of consecutive surfaces gets rounded up to 4.
 
-Material of part k = MaterialTable.entries[ skin remap of slot
-partMaterials[k] ]. Default skin = the slot index itself.
+Material of part k = MaterialTable.entries[ remapped slot ], where the
+slot is partMaterials[k]. entries[slot] alone is NOT what the game draws:
+it is the source file's name, often an old upper case one
+("AIR_CONDITIONING_A.MAT") that doesn't exist in the material db.
+
+  m = entries[0 .. slotCount-1]
+  base = skin "Default", or the first skin when there is no Default
+         ("olympic", "Shadow", "Tile_a")
+  apply base.remaps:   m[slot] = entries[material]
+  apply the chosen skin's remaps on top (the .sobj skin name, matched
+  case insensitively; it doesn't always match the case in the Skin part)
+
+Colour only skins ("official_a_1", "Random") have no remaps and keep the
+base. MaterialRemap is in Skin.txt.
 
 
 6. Exporting
 ------------
 
   root = Mesh[0:128]
-  decl = VertexDecl -> stride, attribute offsets
+  decls = VertexDecl[declCount] -> stride, attribute offsets
   for e in elements:
-      world = parent chain of localMatrix
+      world = parent chain of localMatrix    # vertices are in element space
       for s in 0..e.surfaceCount-1:
           surf = Surface[s]; g = surf.geometry
-          verts = VertexData[g.streamOffsets[0] : ...]
+          decl = decls[g.declIndex]
+          verts = VertexData[g.streamOffsets[0] : ...]   # decl's stride
           idx = g.indexOffset
           for k in 0..surf.partCount-1:
               n = partIndexCounts[k]
               tris = IndexData[idx : idx + 2n]   # uint16, base 0
-              material = materials[ partMaterials[k] ]   # default skin
+              material = m[ partMaterials[k] ]   # m after skin remaps, sec. 5
               bones = partBones[k].bones                 # skinned only
               idx += 2n

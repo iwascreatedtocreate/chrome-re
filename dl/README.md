@@ -60,12 +60,18 @@ Said plainly, each one is also a `todo:` in its note:
 
 - `mesh/`: a few element flag bits and two root counters have no real name,
   only what they line up with.
-- `animation/`: the 32-bit bone name hash function.
+- `animation/`: names for the 758 bone hashes no shipped mesh has.
 - `level/LevelChunks.txt`: payload layout of the movie, terrain v.2, road,
-  shape, lofter and decal chunks (IDs, parents, sizes are listed).
+  shape, lofter and decal chunks (IDs, parents, sizes are listed), and why
+  0x1A / 0x1F carry the same bytes as 0x0C.
 - `level/`: meaning of some sobj / navmesh / radargeom arrays (sizes and
-  order are solid), the 112 byte light probe record.
-- `material/`: record layouts of the material database tables.
+  order are solid), what sobj `lodDistance[0]` controls, the 112 byte light
+  probe record, field names in the `.locations` memento, the `.navtile`
+  body after the settings block, what a `noData` cell of the tiny object
+  placement means.
+- `material/`: the string hash, `exp_fixups` and the expression operator
+  kinds, what the overlay / decal / emissive passes do with their outputs.
+- `sound/Speech_spb.txt`: the flags / a / b fields.
 - `ai/`: field layout of the compiled .dat (the .scr source is readable).
 - `character/`: the float block of the unused .chr files.
 - `misc/`: terrain.dat table layout.

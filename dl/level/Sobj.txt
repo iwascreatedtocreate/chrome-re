@@ -69,12 +69,24 @@ setup, nothing shipped makes them obvious.
   00  float[3]  position
   0C  float[3]  scale
   18  int16[4]  rotation       quaternion xyzw, value / 32767 (every one of
-                               169152 checked has length 1)
+                               169152 checked has length 1). Stored
+                               INVERTED, see below
   20  uint32    meshAndFlags   high 16 bits: mesh record index, low 16:
                                flags (0x06F7 common)
   24  uint32    color0         tint RGBA (0xFF808080 = neutral)
   28  uint32    color1         second tint (0 / 0x00FFFFFF)
   2C  uint32    runtime        0, the reader zeroes it anyway
+
+The quaternion is the inverse (conjugate) of the instance's rotation: negate
+xyz, then rotate with q v q^-1. Proof from the file itself: take each mesh's
+local box (sec. 5), transform it with scale, rotation and position, and
+compare with the instance's stored world box (sec. 7). Over every 7th
+old_town instance (30249): 10751 fit only with xyz negated, 0 fit as
+stored, the other 19397 are symmetric (no rotation or a multiple of 180
+degrees, both ways fit). Read as is, every rotated object faces the wrong
+way: tilted terrain pieces, cars across the road.
+
+world = position + rotate(conjugate(q), scale * v)
 
 
 4. Groups (groupCount x 32)
@@ -99,10 +111,22 @@ yet.
   00  float[3]  center
   0C  float     radius
   10  float[3]  extent
-  1C  float     maxDistanceSq   squared draw distance (3.6e7, 1e6)
-  20  float[3]  lodDistanceSq   squared LOD switch distances (3600 / 8100 /
-                                14400 = 60 / 90 / 120 m)
+  1C  float     maxDistanceSq   squared draw distance, the instance is
+                                culled beyond it (old_town: 22 m for small
+                                props up to 1200 m for big buildings)
+  20  float[3]  lodDistanceSq   squared LOD distances (3600 / 8100 / 14400
+                                = 60 / 90 / 120 m)
   2C  uint32    index           high 16 bits = own index, low 16 flags
+
+A mesh's LOD surfaces are the surfaces of its element (Mesh.txt 3.3).
+Inferred from the values, not seen in the engine: surface k (k = 1, 2) is
+drawn from lodDistance[k] on, so [k] and not [k-1]:
+  3 surface meshes come with (0, 30, 60) m. With [k-1] surface 0 would
+  never show.
+  Trees (8, 76, 78) switch to their billboard at 76 m.
+  Single surface meshes carry the editor default (20, 30, 40).
+
+todo: what lodDistance[0] controls (3..30 m, not a geometry switch).
 
 
 6. Nodes (sum(nodeCounts) x 32, four arrays back to back)
