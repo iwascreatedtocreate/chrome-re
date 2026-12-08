@@ -1,0 +1,21 @@
+# tells ce.iwascreatedtocreate.com to drop its cached copy of this repo and fetch it again.
+# runs on every push to main, and by hand from the actions tab ("Run workflow" button).
+# needs the CE_REFRESH_SECRET repo secret, same value as the env var on vercel
+name: refresh ce site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: POST /refresh
+        env:
+          SECRET: ${{ secrets.CE_REFRESH_SECRET }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            -H "Authorization: Bearer $SECRET" \
+            https://ce.iwascreatedtocreate.com/refresh
